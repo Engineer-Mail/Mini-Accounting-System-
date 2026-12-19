@@ -1,5 +1,8 @@
 # Mini Accounting System — UI/UX Design Task Split (4 Teammates)
 
+**Technical baseline:** Node.js + NestJS + TypeScript, PostgreSQL + Prisma,
+Modular Monolith + Clean Architecture.
+
 ## Project goal
 
 Design the **Arabic, single-store Mini Accounting System** described in the requirements document. Each teammate designs a separate group of screens first. After that, we combine the work into one consistent Figma file/design system.

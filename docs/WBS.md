@@ -8,6 +8,8 @@ version 2.0 (4 November 2026), UI/UX team task split, and stakeholder
 workflows\
 **Product scope:** Arabic, right-to-left (RTL), single-store accounting
 and store-management system\
+**Technical baseline:** Node.js + NestJS + TypeScript, PostgreSQL + Prisma,
+Modular Monolith + Clean Architecture\
 **Status:** Planning baseline for team review; open business and
 technical decisions remain subject to owner approval
 

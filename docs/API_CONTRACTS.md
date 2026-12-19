@@ -9,7 +9,9 @@
 | حالة الوثيقة | تحتاج مراجعة واعتماد |
 | مرجع المتطلبات | وثيقة متطلبات النظام v2.0 |
 | مرجع قاعدة البيانات | `DATABASE_SCHEMA.md` |
-| التقنية المستهدفة | .NET Framework |
+| التقنية المستهدفة | Node.js + NestJS + TypeScript |
+| المعمارية | Modular Monolith + Clean Architecture |
+| قاعدة البيانات | PostgreSQL + Prisma |
 | نمط الواجهات | REST API |
 | تنسيق البيانات | JSON |
 | لغة الواجهة | العربية — RTL |
@@ -66,8 +68,8 @@
 ```text
 GET    /api/v1/products
 POST   /api/v1/sales-invoices
-GET    /api/v1/sales-invoices/1001
-POST   /api/v1/sales-invoices/1001/post
+GET    /api/v1/sales-invoices/sales-invoice-uuid
+POST   /api/v1/sales-invoices/sales-invoice-uuid/post
 ```
 
 يجب عدم تغيير معنى المسار بعد اعتماده. أي تغيير غير متوافق يستلزم إصدار API جديداً أو مساراً جديداً.
@@ -94,21 +96,21 @@ Content-Type: application/json; charset=utf-8
 التنسيق المقترح:
 
 ```text
-2026-11-19T14:30:00
+2026-11-19T14:30:00+03:00
 ```
 
-ويجب أن يعتمد الفريق المنطقة الزمنية وطريقة تخزين الوقت قبل التنفيذ النهائي. لا يجوز افتراض منطقة زمنية مختلفة بين Frontend وBackend.
+يجب أن تستخدم الحقول الزمنية `TIMESTAMPTZ` في PostgreSQL وأن ترسل API قيم ISO-8601 مع offset أو `Z`. لا يجوز افتراض منطقة زمنية مختلفة بين Frontend وBackend.
 
 ## 2.5 تنسيق المبالغ والكميات
 
-ترسل المبالغ والكميات كأرقام JSON، وليس كنصوص منسقة تحتوي فواصل أو رموز عملة.
+ترسل المبالغ والكميات كنصوص عشرية JSON، وليس كأرقام JavaScript أو كنصوص تحتوي فواصل أو رموز عملة.
 
 مثال:
 
 ```json
 {
-  "quantity": 2.5,
-  "unitPrice": 150.00
+  "quantity": "2.5",
+  "unitPrice": "150.00"
 }
 ```
 
@@ -134,12 +136,13 @@ Content-Type: application/json; charset=utf-8
 
 ```json
 {
-  "success": true,
   "data": {
-    "id": 1001,
+    "id": "uuid",
     "name": "منتج تجريبي"
   },
-  "message": null
+  "meta": {
+    "requestId": "request-uuid"
+  }
 }
 ```
 
@@ -147,15 +150,13 @@ Content-Type: application/json; charset=utf-8
 
 ```json
 {
-  "success": true,
   "data": [],
-  "pagination": {
+  "meta": {
     "page": 1,
-    "pageSize": 20,
-    "totalItems": 0,
+    "limit": 20,
+    "total": 0,
     "totalPages": 0
-  },
-  "message": null
+  }
 }
 ```
 
@@ -163,12 +164,13 @@ Content-Type: application/json; charset=utf-8
 
 ```json
 {
-  "success": true,
   "data": {
-    "id": 1001,
+    "id": "uuid",
     "status": "Posted"
   },
-  "message": "تم تنفيذ العملية بنجاح"
+  "meta": {
+    "requestId": "request-uuid"
+  }
 }
 ```
 
@@ -176,16 +178,14 @@ Content-Type: application/json; charset=utf-8
 
 ```json
 {
-  "success": false,
-  "data": null,
-  "message": "يرجى تصحيح البيانات المدخلة",
-  "errors": [
-    {
-      "field": "quantity",
-      "code": "INVALID_QUANTITY",
-      "message": "الكمية يجب أن تكون أكبر من صفر"
-    }
-  ]
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "يرجى تصحيح البيانات المدخلة",
+    "details": {
+      "quantity": "الكمية يجب أن تكون أكبر من صفر"
+    },
+    "requestId": "request-uuid"
+  }
 }
 ```
 
@@ -193,25 +193,21 @@ Content-Type: application/json; charset=utf-8
 
 ```json
 {
-  "success": false,
-  "data": null,
-  "message": "السجل غير موجود",
-  "errors": [
-    {
-      "code": "RESOURCE_NOT_FOUND",
-      "message": "لم يتم العثور على السجل المطلوب"
-    }
-  ]
+  "error": {
+    "code": "RESOURCE_NOT_FOUND",
+    "message": "لم يتم العثور على السجل المطلوب",
+    "details": {},
+    "requestId": "request-uuid"
+  }
 }
 ```
 
 ## 3.4 قواعد الاستجابة
 
-- `success`: يحدد نجاح العملية.
 - `data`: البيانات الناتجة أو `null`.
-- `message`: رسالة عامة قابلة للعرض.
-- `errors`: تفاصيل أخطاء التحقق أو التنفيذ.
-- `pagination`: تظهر عند إرجاع قائمة مقسمة إلى صفحات.
+- `meta`: معلومات الطلب أو ترقيم الصفحات.
+- `error`: كائن موحد يحتوي `code` و`message` و`details` و`requestId`.
+- تستخدم قوائم البيانات `page`, `limit`, `total`, و`totalPages`.
 
 لا يجب إرسال Stack Trace أو تفاصيل SQL أو معلومات الاتصال بقاعدة البيانات إلى Frontend.
 
@@ -285,16 +281,15 @@ POST /api/v1/auth/login
 
 ```json
 {
-  "success": true,
   "data": {
     "user": {
-      "id": 1,
+      "id": "uuid",
       "username": "admin",
       "displayName": "مدير النظام",
       "isActive": true,
       "roles": [
         {
-          "id": 1,
+          "id": "uuid",
           "name": "SystemAdmin"
         }
       ],
@@ -412,7 +407,7 @@ GET /api/v1/auth/me
 ### البحث عن المنتجات
 
 ```http
-GET /api/v1/products?search=قهوة&categoryId=2&isActive=true&page=1&pageSize=20
+GET /api/v1/products?search=قهوة&categoryId=2&isActive=true&page=1&limit=20
 ```
 
 ### إنشاء منتج
@@ -427,12 +422,12 @@ POST /api/v1/products
 {
   "productCode": "PRD-001",
   "productName": "قهوة",
-  "categoryId": 2,
-  "unitId": 1,
-  "sellingPrice": 1500,
-  "referenceCost": 1100,
+  "categoryId": "category-uuid",
+  "unitId": "uuid",
+  "sellingPrice": "1500",
+  "referenceCost": "1100",
   "openingQuantity": 20,
-  "reorderLevel": 5,
+  "reorderLevel": "5",
   "isActive": true
 }
 ```
@@ -443,15 +438,14 @@ POST /api/v1/products
 
 ```json
 {
-  "success": true,
   "data": {
-    "id": 100,
+    "id": "product-uuid",
     "productCode": "PRD-001",
     "productName": "قهوة",
-    "sellingPrice": 1500,
-    "referenceCost": 1100,
+    "sellingPrice": "1500",
+    "referenceCost": "1100",
     "currentQuantity": 20,
-    "reorderLevel": 5,
+    "reorderLevel": "5",
     "isActive": true
   },
   "message": "تم إنشاء المنتج"
@@ -546,11 +540,10 @@ POST /api/v1/products
 
 ```json
 {
-  "success": true,
   "data": {
-    "partyId": 20,
+    "partyId": "uuid",
     "partyName": "عميل تجريبي",
-    "balance": 2500,
+    "balance": "2500",
     "currencyCode": "YER",
     "asOf": "2026-11-19T23:59:59"
   }
@@ -562,17 +555,16 @@ POST /api/v1/products
 ## 7.4 كشف الحساب
 
 ```http
-GET /api/v1/customers/20/statement?fromDate=2026-11-01&toDate=2026-11-19&page=1&pageSize=50
+GET /api/v1/customers/customer-uuid/statement?from=2026-11-01&to=2026-11-19&page=1&limit=50
 ```
 
 **Response**
 
 ```json
 {
-  "success": true,
   "data": {
-    "partyId": 20,
-    "openingBalance": 1000,
+    "partyId": "uuid",
+    "openingBalance": "1000",
     "transactions": [
       {
         "date": "2026-11-10T10:30:00",
@@ -581,7 +573,7 @@ GET /api/v1/customers/20/statement?fromDate=2026-11-01&toDate=2026-11-19&page=1&
         "description": "فاتورة بيع",
         "debit": 2000,
         "credit": 500,
-        "balance": 2500
+        "balance": "2500"
       }
     ],
     "closingBalance": 2500
@@ -618,19 +610,19 @@ POST /api/v1/sales-invoices
 ```json
 {
   "invoiceDate": "2026-11-19T10:30:00",
-  "customerId": 20,
+  "customerId": "customer-uuid",
   "items": [
     {
-      "productId": 100,
-      "quantity": 2,
-      "unitPrice": 1500,
+      "productId": "product-uuid",
+      "quantity": "2",
+      "unitPrice": "1500",
       "discountType": null,
       "discountValue": 0
     },
     {
-      "productId": 101,
-      "quantity": 1,
-      "unitPrice": 800,
+      "productId": "product-uuid",
+      "quantity": "1",
+      "unitPrice": "800",
       "discountType": null,
       "discountValue": 0
     }
@@ -649,16 +641,15 @@ POST /api/v1/sales-invoices
 
 ```json
 {
-  "success": true,
   "data": {
-    "id": 1001,
+    "id": "sales-invoice-uuid",
     "invoiceNumber": "S-1001",
     "status": "Draft",
     "subtotal": 3800,
-    "discountAmount": 0,
-    "totalAmount": 3800,
-    "paidAmount": 0,
-    "remainingAmount": 3800,
+    "discountAmount": "0",
+    "totalAmount": "3800",
+    "paidAmount": "0",
+    "remainingAmount": "3800",
     "items": []
   },
   "message": "تم حفظ مسودة الفاتورة"
@@ -677,9 +668,9 @@ POST /api/v1/sales-invoices/{id}/post
 
 ```json
 {
-  "paidAmount": 1000,
+  "paidAmount": "1000",
   "paymentMethod": "Cash",
-  "cashboxId": 1
+  "cashboxId": "uuid"
 }
 ```
 
@@ -689,14 +680,13 @@ POST /api/v1/sales-invoices/{id}/post
 
 ```json
 {
-  "success": true,
   "data": {
-    "invoiceId": 1001,
+    "invoiceId": "uuid",
     "invoiceNumber": "S-1001",
     "status": "Posted",
-    "totalAmount": 3800,
-    "paidAmount": 1000,
-    "remainingAmount": 2800,
+    "totalAmount": "3800",
+    "paidAmount": "1000",
+    "remainingAmount": "2800",
     "stockMovementsCreated": 2,
     "cashboxTransactionCreated": true
   },
@@ -773,13 +763,13 @@ POST /api/v1/purchase-invoices
 ```json
 {
   "invoiceDate": "2026-11-19T11:00:00",
-  "supplierId": 30,
+  "supplierId": "uuid",
   "supplierInvoiceNumber": "SUP-2026-15",
   "items": [
     {
-      "productId": 100,
-      "quantity": 10,
-      "unitCost": 1100,
+      "productId": "product-uuid",
+      "quantity": "10",
+      "unitCost": "1100",
       "discountType": null,
       "discountValue": 0
     }
@@ -802,9 +792,9 @@ POST /api/v1/purchase-invoices/{id}/post
 
 ```json
 {
-  "paidAmount": 5000,
+  "paidAmount": "5000",
   "paymentMethod": "Cash",
-  "cashboxId": 1
+  "cashboxId": "uuid"
 }
 ```
 
@@ -823,13 +813,12 @@ POST /api/v1/purchase-invoices/{id}/post
 
 ```json
 {
-  "success": true,
   "data": {
-    "invoiceId": 2001,
+    "invoiceId": "uuid",
     "status": "Posted",
-    "totalAmount": 11000,
-    "paidAmount": 5000,
-    "remainingAmount": 6000,
+    "totalAmount": "11000",
+    "paidAmount": "5000",
+    "remainingAmount": "6000",
     "stockMovementsCreated": 1,
     "cashboxTransactionCreated": true
   },
@@ -861,16 +850,16 @@ POST /api/v1/payment-transactions/receipts
 
 ```json
 {
-  "partyId": 20,
+  "partyId": "uuid",
   "transactionDate": "2026-11-19T12:00:00",
-  "amount": 1000,
+  "amount": "1000",
   "paymentMethod": "Cash",
-  "cashboxId": 1,
+  "cashboxId": "uuid",
   "description": "تحصيل من العميل",
   "allocations": [
     {
-      "salesInvoiceId": 1001,
-      "amount": 1000
+      "salesInvoiceId": "uuid",
+      "amount": "1000"
     }
   ]
 }
@@ -880,13 +869,12 @@ POST /api/v1/payment-transactions/receipts
 
 ```json
 {
-  "success": true,
   "data": {
-    "id": 5001,
+    "id": "expense-uuid",
     "transactionType": "Receipt",
-    "amount": 1000,
-    "allocatedAmount": 1000,
-    "unallocatedAmount": 0,
+    "amount": "1000",
+    "allocatedAmount": "1000",
+    "unallocatedAmount": "0",
     "cashboxBalance": 15000
   },
   "message": "تم تسجيل القبض"
@@ -903,16 +891,16 @@ POST /api/v1/payment-transactions/payments
 
 ```json
 {
-  "partyId": 30,
+  "partyId": "uuid",
   "transactionDate": "2026-11-19T12:30:00",
-  "amount": 2000,
+  "amount": "2000",
   "paymentMethod": "Cash",
-  "cashboxId": 1,
+  "cashboxId": "uuid",
   "description": "سداد للمورد",
   "allocations": [
     {
-      "purchaseInvoiceId": 2001,
-      "amount": 2000
+      "purchaseInvoiceId": "uuid",
+      "amount": "2000"
     }
   ]
 }
@@ -945,8 +933,8 @@ POST /api/v1/payment-transactions/{id}/allocations
 {
   "allocations": [
     {
-      "salesInvoiceId": 1002,
-      "amount": 500
+      "salesInvoiceId": "uuid",
+      "amount": "500"
     }
   ]
 }
@@ -971,17 +959,16 @@ POST /api/v1/payment-transactions/{id}/allocations
 ## 11.2 الرصيد
 
 ```http
-GET /api/v1/cashboxes/1/balance
+GET /api/v1/cashboxes/cashbox-uuid/balance
 ```
 
 **Response**
 
 ```json
 {
-  "success": true,
   "data": {
-    "cashboxId": 1,
-    "openingBalance": 10000,
+    "cashboxId": "uuid",
+    "openingBalance": "10000",
     "totalIn": 5000,
     "totalOut": 2000,
     "currentBalance": 13000,
@@ -995,7 +982,7 @@ GET /api/v1/cashboxes/1/balance
 ## 11.3 كشف الصندوق
 
 ```http
-GET /api/v1/cashboxes/1/statement?fromDate=2026-11-01&toDate=2026-11-19
+GET /api/v1/cashboxes/cashbox-uuid/statement?from=2026-11-01&to=2026-11-19
 ```
 
 يعيد:
@@ -1038,12 +1025,12 @@ POST /api/v1/expenses
 
 ```json
 {
-  "expenseCategoryId": 1,
+  "expenseCategoryId": "expense-category-uuid",
   "expenseDate": "2026-11-19T13:00:00",
-  "amount": 500,
+  "amount": "500",
   "description": "مصروف نقل",
   "paymentMethod": "Cash",
-  "cashboxId": 1
+  "cashboxId": "uuid"
 }
 ```
 
@@ -1075,13 +1062,13 @@ POST /api/v1/other-incomes
 
 ```json
 {
-  "incomeCategoryId": 1,
+  "incomeCategoryId": "income-category-uuid",
   "incomeDate": "2026-11-19T13:30:00",
-  "amount": 700,
+  "amount": "700",
   "source": "إيراد متنوع",
   "description": "إيراد غير ناتج عن البيع",
   "paymentMethod": "Cash",
-  "cashboxId": 1
+  "cashboxId": "uuid"
 }
 ```
 
@@ -1111,28 +1098,27 @@ POST /api/v1/other-incomes
 ## 13.2 عرض المخزون
 
 ```http
-GET /api/v1/inventory?search=قهوة&categoryId=2&page=1&pageSize=20
+GET /api/v1/inventory?search=قهوة&categoryId=2&page=1&limit=20
 ```
 
 **Response**
 
 ```json
 {
-  "success": true,
   "data": [
     {
-      "productId": 100,
+      "productId": "product-uuid",
       "productCode": "PRD-001",
       "productName": "قهوة",
       "currentQuantity": 15,
-      "reorderLevel": 5,
+      "reorderLevel": "5",
       "isLowStock": false
     }
   ],
-  "pagination": {
+  "meta": {
     "page": 1,
-    "pageSize": 20,
-    "totalItems": 1,
+    "limit": 20,
+    "total": 1,
     "totalPages": 1
   }
 }
@@ -1141,7 +1127,7 @@ GET /api/v1/inventory?search=قهوة&categoryId=2&page=1&pageSize=20
 ## 13.3 سجل حركة المنتج
 
 ```http
-GET /api/v1/inventory/products/100/movements?fromDate=2026-11-01&toDate=2026-11-19
+GET /api/v1/inventory/products/product-uuid/movements?from=2026-11-01&to=2026-11-19
 ```
 
 يجب أن تتضمن كل حركة:
@@ -1167,14 +1153,14 @@ POST /api/v1/stock-adjustments
   "reason": "فرق الجرد",
   "items": [
     {
-      "productId": 100,
+      "productId": "product-uuid",
       "direction": "Increase",
-      "quantity": 3
+      "quantity": "3"
     },
     {
-      "productId": 101,
+      "productId": "product-uuid",
       "direction": "Decrease",
-      "quantity": 1
+      "quantity": "1"
     }
   ]
 }
@@ -1209,14 +1195,13 @@ Current Quantity <= Reorder Level
 ## 14.1 لوحة المعلومات
 
 ```http
-GET /api/v1/dashboard?fromDate=2026-11-01&toDate=2026-11-19
+GET /api/v1/dashboard?from=2026-11-01&to=2026-11-19
 ```
 
 **Response مقترح**
 
 ```json
 {
-  "success": true,
   "data": {
     "salesTotal": 50000,
     "purchasesTotal": 30000,
@@ -1249,14 +1234,14 @@ GET /api/v1/dashboard?fromDate=2026-11-01&toDate=2026-11-19
 أمثلة للمرشحات:
 
 ```text
-fromDate
-toDate
+from
+to
 customerId
 supplierId
 productId
 categoryId
 page
-pageSize
+limit
 ```
 
 تطبق المرشحات المناسبة فقط لكل تقرير.
@@ -1264,7 +1249,7 @@ pageSize
 مثال:
 
 ```http
-GET /api/v1/reports/sales?fromDate=2026-11-01&toDate=2026-11-19&customerId=20&page=1&pageSize=50
+GET /api/v1/reports/sales?from=2026-11-01&to=2026-11-19&customerId=20&page=1&limit=50
 ```
 
 ## 14.4 بيانات الطباعة
@@ -1300,13 +1285,13 @@ GET /api/v1/reports/sales?fromDate=2026-11-01&toDate=2026-11-19&customerId=20&pa
 
 ```json
 {
-  "salesInvoiceId": 1001,
+  "salesInvoiceId": "uuid",
   "returnDate": "2026-11-19T15:00:00",
   "reason": "منتج غير مناسب",
   "items": [
     {
-      "salesInvoiceItemId": 1,
-      "quantity": 1,
+      "salesInvoiceItemId": "uuid",
+      "quantity": "1",
       "isResalable": true
     }
   ],
@@ -1397,9 +1382,8 @@ POST /api/v1/backups
 
 ```json
 {
-  "success": true,
   "data": {
-    "backupId": 1,
+    "backupId": "uuid",
     "fileName": "MiniAccounting_20261119.bak",
     "filePath": "D:\\Backups\\MiniAccounting_20261119.bak",
     "status": "Completed",
@@ -1459,7 +1443,6 @@ POST /api/v1/backups/restore
 
 ```json
 {
-  "success": true,
   "data": {
     "isValid": true,
     "requiresConfirmation": true,
@@ -1665,7 +1648,7 @@ Idempotency-Key: 6d2d0e4a-7e4d-4b6c-9d9f-123456789abc
 1. يجب منع اعتماد فاتورتين متزامنتين تؤديان إلى بيع كمية أكبر من المتاح.
 2. يجب التحقق من رصيد الصندوق داخل المعاملة عند تنفيذ الدفع.
 3. يجب منع تعديل المسودة من مستخدمين متزامنين دون اكتشاف التعارض.
-4. يوصى باستخدام `rowVersion` أو آلية مناسبة لاكتشاف التعديل المتزامن.
+4. يوصى باستخدام `version` أو آلية مناسبة لاكتشاف التعديل المتزامن.
 5. يجب ألا يثق Backend بمعرفات السجلات دون التحقق من انتمائها للمتجر.
 6. لا يسمح باسترجاع بيانات متجر آخر.
 7. يجب تسجيل المستخدم ووقت التنفيذ في العمليات الحساسة.
@@ -1676,15 +1659,14 @@ Idempotency-Key: 6d2d0e4a-7e4d-4b6c-9d9f-123456789abc
 
 ```json
 {
-  "success": false,
-  "data": null,
-  "message": "تم تعديل السجل بواسطة مستخدم آخر",
-  "errors": [
-    {
-      "code": "CONCURRENCY_CONFLICT",
-      "message": "أعد تحميل البيانات قبل الحفظ"
-    }
-  ]
+  "error": {
+    "code": "CONCURRENCY_CONFLICT",
+    "message": "تم تعديل السجل بواسطة مستخدم آخر",
+    "details": {
+      "hint": "أعد تحميل البيانات قبل الحفظ"
+    },
+    "requestId": "request-uuid"
+  }
 }
 ```
 
@@ -1696,16 +1678,16 @@ Idempotency-Key: 6d2d0e4a-7e4d-4b6c-9d9f-123456789abc
 
 ```text
 page
-pageSize
+limit
 search
-sortBy
-sortDirection
+sort
+order
 ```
 
 مثال:
 
 ```http
-GET /api/v1/sales-invoices?page=1&pageSize=20&sortBy=invoiceDate&sortDirection=desc
+GET /api/v1/sales-invoices?page=1&limit=20&sort=invoiceDate&order=desc
 ```
 
 ## 22.2 قواعد
@@ -1714,7 +1696,7 @@ GET /api/v1/sales-invoices?page=1&pageSize=20&sortBy=invoiceDate&sortDirection=d
 - حجم الصفحة الافتراضي: `20`.
 - الحد الأقصى المقترح: `100`.
 - الترتيب الافتراضي حسب تاريخ الإنشاء أو تاريخ المستند وفق طبيعة المورد.
-- يجب التحقق من أن `sortBy` ضمن الحقول المسموح بها.
+- يجب التحقق من أن `sort` ضمن الحقول المسموح بها.
 - يجب عدم تمرير نص ترتيب SQL مباشرة إلى قاعدة البيانات.
 
 هذه قيم تقنية مقترحة ويجب توحيدها في تنفيذ Backend.
@@ -1857,9 +1839,9 @@ GET /api/v1/sales-invoices?page=1&pageSize=20&sortBy=invoiceDate&sortDirection=d
 
 سأبني API_CONTRACTS.md بحيث يكون العقد المشترك بين فريق الـ Backend والـ Frontend، ومتوافقاً مع DATABASE_SCHEMA.md ومتطلبات الإصدار الأول FR-001–FR-073.
 
-سأعتمد REST API بصيغة JSON كاقتراح تكاملي مناسب لبيئة .NET Framework، مع توحيد أسماء المسارات والاستجابات والأخطاء، وتحديد صلاحيات العمليات وآثارها المالية والمخزنية. وسأميز بوضوح بين الوظائف المطلوبة والقرارات التي لا تزال تنتظر اعتماد مالك النظام، خصوصاً المصادقة، والخصومات، والتقريب، والمرتجعات.سأبني API_CONTRACTS.md بحيث يكون العقد المشترك بين فريق الـ Backend والـ Frontend، ومتوافقاً مع DATABASE_SCHEMA.md ومتطلبات الإصدار الأول FR-001–FR-073.
+سأعتمد REST API بصيغة JSON كاقتراح تكاملي مناسب لبيئة NestJS وTypeScript، مع توحيد أسماء المسارات والاستجابات والأخطاء، وتحديد صلاحيات العمليات وآثارها المالية والمخزنية. وسأميز بوضوح بين الوظائف المطلوبة والقرارات التي لا تزال تنتظر اعتماد مالك النظام، خصوصاً المصادقة، والخصومات، والتقريب، والمرتجعات. سأبني API_CONTRACTS.md بحيث يكون العقد المشترك بين فريق الـ Backend والـ Frontend، ومتوافقاً مع DATABASE_SCHEMA.md ومتطلبات الإصدار الأول FR-001–FR-073.
 
-سأعتمد REST API بصيغة JSON كاقتراح تكاملي مناسب لبيئة .NET Framework، مع توحيد أسماء المسارات والاستجابات والأخطاء، وتحديد صلاحيات العمليات وآثارها المالية والمخزنية. وسأميز بوضوح بين الوظائف المطلوبة والقرارات التي لا تزال تنتظر اعتماد مالك النظام، خصوصاً المصادقة، والخصومات، والتقريب، والمرتجعات.
+سأعتمد REST API بصيغة JSON كاقتراح تكاملي مناسب لبيئة NestJS وTypeScript، مع توحيد أسماء المسارات والاستجابات والأخطاء، وتحديد صلاحيات العمليات وآثارها المالية والمخزنية. وسأميز بوضوح بين الوظائف المطلوبة والقرارات التي لا تزال تنتظر اعتماد مالك النظام، خصوصاً المصادقة، والخصومات، والتقريب، والمرتجعات.
 
 
 ---

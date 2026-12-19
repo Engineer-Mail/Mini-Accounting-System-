@@ -14,8 +14,10 @@
 | حالة الوثيقة | مسودة تحتاج مراجعة واعتماد |
 | نطاق النظام | متجر واحد |
 | لغة النظام | العربية |
-| التقنية المستهدفة | متوافقة مبدئياً مع بيئة .NET Framework |
-| محرك قاعدة البيانات | لم يُحسم في المتطلبات؛ أنواع البيانات أدناه منطقية وقابلة للمواءمة مع SQL Server |
+| التقنية المستهدفة | Node.js + NestJS + TypeScript |
+| المعمارية | Modular Monolith + Clean Architecture |
+| ORM | Prisma |
+| محرك قاعدة البيانات | PostgreSQL |
 
 ---
 
@@ -103,24 +105,24 @@
 
 | النوع المنطقي | الاستخدام |
 |---|---|
-| `BIGINT` | معرفات السجلات |
-| `INT` | أعداد صغيرة أو ترتيب |
-| `NVARCHAR(n)` | النصوص الداعمة للعربية |
-| `DECIMAL(p,s)` | المبالغ والكميات والأسعار |
-| `BIT` | القيم المنطقية |
+| `UUID` | معرفات السجلات |
+| `INTEGER` | أعداد صغيرة أو ترتيب |
+| `VARCHAR(n)` | النصوص المحدودة الداعمة للعربية |
+| `TEXT` | النصوص الطويلة |
+| `NUMERIC(p,s)` | المبالغ والكميات والأسعار |
+| `BOOLEAN` | القيم المنطقية |
 | `DATE` | تاريخ دون وقت |
-| `DATETIME2` | تاريخ ووقت التنفيذ |
-| `UNIQUEIDENTIFIER` | معرفات خارجية أو رموز تتبع عند الحاجة |
-| `VARBINARY` | بيانات ثنائية عند وجود حاجة موثقة |
+| `TIMESTAMPTZ` | تاريخ ووقت التنفيذ |
+| `BYTEA` | بيانات ثنائية عند وجود حاجة موثقة |
 
 ### 4.1 الدقة العشرية
 
 يُقترح مبدئياً استخدام:
 
-- المبالغ: `DECIMAL(19,4)`.
-- أسعار الوحدات: `DECIMAL(19,4)`.
-- الكميات: `DECIMAL(19,4)`.
-- نسب الخصم: `DECIMAL(9,4)`.
+- المبالغ: `NUMERIC(19,4)`.
+- أسعار الوحدات: `NUMERIC(19,4)`.
+- الكميات: `NUMERIC(19,4)`.
+- نسب الخصم: `NUMERIC(9,4)`.
 
 هذه قيم تصميمية أولية وليست قراراً محاسبياً معتمداً. يجب اعتماد دقة العملة والكميات وطريقة التقريب قبل تثبيت أنواع الحقول النهائية.
 
@@ -132,21 +134,21 @@
 
 | الحقل | النوع | الغرض |
 |---|---|---|
-| `created_at` | `DATETIME2` | وقت إنشاء السجل |
-| `created_by` | `BIGINT NULL` | المستخدم الذي أنشأ السجل |
-| `updated_at` | `DATETIME2 NULL` | وقت آخر تعديل |
-| `updated_by` | `BIGINT NULL` | المستخدم الذي أجرى آخر تعديل |
-| `is_active` | `BIT` | حالة التفعيل للبيانات الأساسية عند الحاجة |
+| `created_at` | `TIMESTAMPTZ` | وقت إنشاء السجل |
+| `created_by` | `UUID NULL` | المستخدم الذي أنشأ السجل |
+| `updated_at` | `TIMESTAMPTZ NULL` | وقت آخر تعديل |
+| `updated_by` | `UUID NULL` | المستخدم الذي أجرى آخر تعديل |
+| `is_active` | `BOOLEAN` | حالة التفعيل للبيانات الأساسية عند الحاجة |
 
 أما الحركات المعتمدة فتحتاج أيضاً إلى:
 
 | الحقل | النوع | الغرض |
 |---|---|---|
-| `posted_at` | `DATETIME2 NULL` | وقت الاعتماد |
-| `posted_by` | `BIGINT NULL` | المستخدم الذي اعتمد الحركة |
-| `cancelled_at` | `DATETIME2 NULL` | وقت الإلغاء إن وجد |
-| `cancelled_by` | `BIGINT NULL` | المستخدم الذي نفذ الإلغاء |
-| `cancellation_reason` | `NVARCHAR(500) NULL` | سبب الإلغاء |
+| `posted_at` | `TIMESTAMPTZ NULL` | وقت الاعتماد |
+| `posted_by` | `UUID NULL` | المستخدم الذي اعتمد الحركة |
+| `cancelled_at` | `TIMESTAMPTZ NULL` | وقت الإلغاء إن وجد |
+| `cancelled_by` | `UUID NULL` | المستخدم الذي نفذ الإلغاء |
+| `cancellation_reason` | `VARCHAR(500) NULL` | سبب الإلغاء |
 
 لا يلزم تكرار كل هذه الحقول في كل جدول؛ تطبق وفق طبيعة الكيان.
 
@@ -194,13 +196,13 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `store_id` | `BIGINT` | PK | معرف المتجر |
-| `store_name` | `NVARCHAR(200)` | NOT NULL | اسم المتجر |
-| `currency_code` | `NVARCHAR(10)` | NOT NULL | رمز العملة المعتمدة |
-| `currency_name` | `NVARCHAR(50)` | NULL | اسم العملة للعرض |
-| `is_active` | `BIT` | NOT NULL | حالة المتجر |
-| `created_at` | `DATETIME2` | NOT NULL | تاريخ الإنشاء |
-| `updated_at` | `DATETIME2` | NULL | تاريخ التعديل |
+| `store_id` | `UUID` | PK | معرف المتجر |
+| `store_name` | `VARCHAR(200)` | NOT NULL | اسم المتجر |
+| `currency_code` | `VARCHAR(10)` | NOT NULL | رمز العملة المعتمدة |
+| `currency_name` | `VARCHAR(50)` | NULL | اسم العملة للعرض |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة المتجر |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | تاريخ الإنشاء |
+| `updated_at` | `TIMESTAMPTZ` | NULL | تاريخ التعديل |
 
 **قيود:**
 - يجب أن يوجد متجر فعال واحد فقط في نطاق الإصدار الأول.
@@ -213,12 +215,12 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `setting_id` | `BIGINT` | PK | معرف الإعداد |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `setting_key` | `NVARCHAR(100)` | NOT NULL | اسم الإعداد |
-| `setting_value` | `NVARCHAR(1000)` | NULL | قيمة الإعداد |
-| `updated_at` | `DATETIME2` | NOT NULL | تاريخ التعديل |
-| `updated_by` | `BIGINT` | FK, NULL | المستخدم المعدل |
+| `setting_id` | `UUID` | PK | معرف الإعداد |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `setting_key` | `VARCHAR(100)` | NOT NULL | اسم الإعداد |
+| `setting_value` | `VARCHAR(1000)` | NULL | قيمة الإعداد |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL | تاريخ التعديل |
+| `updated_by` | `UUID` | FK, NULL | المستخدم المعدل |
 
 **قيود وفهارس:**
 - `UNIQUE(store_id, setting_key)`.
@@ -229,17 +231,17 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `user_id` | `BIGINT` | PK | معرف المستخدم |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `username` | `NVARCHAR(100)` | NOT NULL | اسم الدخول |
-| `password_hash` | `NVARCHAR(500)` | NOT NULL | تجزئة كلمة المرور |
-| `display_name` | `NVARCHAR(200)` | NOT NULL | الاسم الظاهر |
-| `is_active` | `BIT` | NOT NULL | حالة الحساب |
-| `last_login_at` | `DATETIME2` | NULL | آخر دخول |
-| `created_at` | `DATETIME2` | NOT NULL | تاريخ الإنشاء |
-| `created_by` | `BIGINT` | FK, NULL | منشئ الحساب |
-| `updated_at` | `DATETIME2` | NULL | تاريخ التعديل |
-| `updated_by` | `BIGINT` | FK, NULL | آخر معدل |
+| `user_id` | `UUID` | PK | معرف المستخدم |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `username` | `VARCHAR(100)` | NOT NULL | اسم الدخول |
+| `password_hash` | `VARCHAR(500)` | NOT NULL | تجزئة كلمة المرور |
+| `display_name` | `VARCHAR(200)` | NOT NULL | الاسم الظاهر |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة الحساب |
+| `last_login_at` | `TIMESTAMPTZ` | NULL | آخر دخول |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | تاريخ الإنشاء |
+| `created_by` | `UUID` | FK, NULL | منشئ الحساب |
+| `updated_at` | `TIMESTAMPTZ` | NULL | تاريخ التعديل |
+| `updated_by` | `UUID` | FK, NULL | آخر معدل |
 
 **قيود:**
 - `UNIQUE(store_id, username)`.
@@ -251,12 +253,12 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `role_id` | `BIGINT` | PK | معرف الدور |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `role_name` | `NVARCHAR(100)` | NOT NULL | اسم الدور |
-| `description` | `NVARCHAR(500)` | NULL | وصف الدور |
-| `is_system_role` | `BIT` | NOT NULL | هل هو دور أساسي |
-| `is_active` | `BIT` | NOT NULL | حالة الدور |
+| `role_id` | `UUID` | PK | معرف الدور |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `role_name` | `VARCHAR(100)` | NOT NULL | اسم الدور |
+| `description` | `VARCHAR(500)` | NULL | وصف الدور |
+| `is_system_role` | `BOOLEAN` | NOT NULL | هل هو دور أساسي |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة الدور |
 
 الأدوار المذكورة في المتطلبات تشمل مالك المتجر، مدير النظام، المحاسب، أمين الصندوق، موظف المبيعات، وموظف المشتريات/المخزون. لا تعتبر صلاحيات هذه الأدوار معتمدة حتى اعتماد مصفوفة الصلاحيات.
 
@@ -264,11 +266,11 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `permission_id` | `BIGINT` | PK | معرف الصلاحية |
-| `permission_code` | `NVARCHAR(150)` | UNIQUE, NOT NULL | رمز الصلاحية |
-| `permission_name` | `NVARCHAR(200)` | NOT NULL | اسم الصلاحية |
-| `module_name` | `NVARCHAR(100)` | NOT NULL | الوحدة |
-| `description` | `NVARCHAR(500)` | NULL | وصف الصلاحية |
+| `permission_id` | `UUID` | PK | معرف الصلاحية |
+| `permission_code` | `VARCHAR(150)` | UNIQUE, NOT NULL | رمز الصلاحية |
+| `permission_name` | `VARCHAR(200)` | NOT NULL | اسم الصلاحية |
+| `module_name` | `VARCHAR(100)` | NOT NULL | الوحدة |
+| `description` | `VARCHAR(500)` | NULL | وصف الصلاحية |
 
 أمثلة رموز مقترحة: `sales.view`, `sales.create`, `sales.post`, `sales.cancel`, `inventory.adjust`, `users.manage`, `reports.view`.
 
@@ -278,10 +280,10 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `user_id` | `BIGINT` | PK, FK | المستخدم |
-| `role_id` | `BIGINT` | PK, FK | الدور |
-| `assigned_at` | `DATETIME2` | NOT NULL | وقت الإسناد |
-| `assigned_by` | `BIGINT` | FK, NULL | من أسند الدور |
+| `user_id` | `UUID` | PK, FK | المستخدم |
+| `role_id` | `UUID` | PK, FK | الدور |
+| `assigned_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإسناد |
+| `assigned_by` | `UUID` | FK, NULL | من أسند الدور |
 
 المفتاح الأساسي مركب من `user_id` و`role_id`.
 
@@ -289,10 +291,10 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `role_id` | `BIGINT` | PK, FK | الدور |
-| `permission_id` | `BIGINT` | PK, FK | الصلاحية |
-| `granted_at` | `DATETIME2` | NOT NULL | وقت منح الصلاحية |
-| `granted_by` | `BIGINT` | FK, NULL | مانح الصلاحية |
+| `role_id` | `UUID` | PK, FK | الدور |
+| `permission_id` | `UUID` | PK, FK | الصلاحية |
+| `granted_at` | `TIMESTAMPTZ` | NOT NULL | وقت منح الصلاحية |
+| `granted_by` | `UUID` | FK, NULL | مانح الصلاحية |
 
 المفتاح الأساسي مركب من `role_id` و`permission_id`.
 
@@ -302,13 +304,13 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `category_id` | `BIGINT` | PK | معرف التصنيف |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `category_name` | `NVARCHAR(150)` | NOT NULL | اسم التصنيف |
-| `description` | `NVARCHAR(500)` | NULL | وصف التصنيف |
-| `is_active` | `BIT` | NOT NULL | حالة التصنيف |
-| `created_at` | `DATETIME2` | NOT NULL | تاريخ الإنشاء |
-| `created_by` | `BIGINT` | FK, NULL | منشئ التصنيف |
+| `category_id` | `UUID` | PK | معرف التصنيف |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `category_name` | `VARCHAR(150)` | NOT NULL | اسم التصنيف |
+| `description` | `VARCHAR(500)` | NULL | وصف التصنيف |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة التصنيف |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | تاريخ الإنشاء |
+| `created_by` | `UUID` | FK, NULL | منشئ التصنيف |
 
 **قيد مقترح:** `UNIQUE(store_id, category_name)`.
 
@@ -318,11 +320,11 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `unit_id` | `BIGINT` | PK | معرف الوحدة |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `unit_name` | `NVARCHAR(100)` | NOT NULL | اسم الوحدة |
-| `unit_symbol` | `NVARCHAR(30)` | NULL | رمز الوحدة |
-| `is_active` | `BIT` | NOT NULL | حالة الوحدة |
+| `unit_id` | `UUID` | PK | معرف الوحدة |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `unit_name` | `VARCHAR(100)` | NOT NULL | اسم الوحدة |
+| `unit_symbol` | `VARCHAR(30)` | NULL | رمز الوحدة |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة الوحدة |
 
 وجود جدول مستقل للوحدات اقتراح تنظيمي لدعم حقل وحدة القياس المطلوب للمنتج. تفاصيل التحويل بين الوحدات غير محددة في المتطلبات، ولذلك لا يفترض هذا التصميم وجود تحويل تلقائي بينها.
 
@@ -330,20 +332,20 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `product_id` | `BIGINT` | PK | معرف المنتج |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `product_code` | `NVARCHAR(100)` | NOT NULL | رمز المنتج |
-| `product_name` | `NVARCHAR(200)` | NOT NULL | اسم المنتج |
-| `category_id` | `BIGINT` | FK, NULL | التصنيف |
-| `unit_id` | `BIGINT` | FK, NOT NULL | وحدة القياس |
-| `selling_price` | `DECIMAL(19,4)` | NOT NULL | سعر البيع |
-| `reference_cost` | `DECIMAL(19,4)` | NOT NULL | التكلفة المرجعية |
-| `reorder_level` | `DECIMAL(19,4)` | NOT NULL | حد إعادة الطلب |
-| `is_active` | `BIT` | NOT NULL | حالة المنتج |
-| `created_at` | `DATETIME2` | NOT NULL | تاريخ الإنشاء |
-| `created_by` | `BIGINT` | FK, NULL | منشئ المنتج |
-| `updated_at` | `DATETIME2` | NULL | تاريخ التعديل |
-| `updated_by` | `BIGINT` | FK, NULL | آخر معدل |
+| `product_id` | `UUID` | PK | معرف المنتج |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `product_code` | `VARCHAR(100)` | NOT NULL | رمز المنتج |
+| `product_name` | `VARCHAR(200)` | NOT NULL | اسم المنتج |
+| `category_id` | `UUID` | FK, NULL | التصنيف |
+| `unit_id` | `UUID` | FK, NOT NULL | وحدة القياس |
+| `selling_price` | `NUMERIC(19,4)` | NOT NULL | سعر البيع |
+| `reference_cost` | `NUMERIC(19,4)` | NOT NULL | التكلفة المرجعية |
+| `reorder_level` | `NUMERIC(19,4)` | NOT NULL | حد إعادة الطلب |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة المنتج |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | تاريخ الإنشاء |
+| `created_by` | `UUID` | FK, NULL | منشئ المنتج |
+| `updated_at` | `TIMESTAMPTZ` | NULL | تاريخ التعديل |
+| `updated_by` | `UUID` | FK, NULL | آخر معدل |
 
 **ملاحظات:**
 - الكمية الحالية لا تعتبر حقلاً أصلياً مستقلاً في هذا الجدول؛ مصدرها حركات المخزون المعتمدة.
@@ -365,18 +367,18 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `party_id` | `BIGINT` | PK | معرف الطرف |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `party_name` | `NVARCHAR(200)` | NOT NULL | اسم الطرف |
-| `phone` | `NVARCHAR(50)` | NULL | رقم الهاتف |
-| `email` | `NVARCHAR(150)` | NULL | البريد الإلكتروني |
-| `address` | `NVARCHAR(300)` | NULL | العنوان |
-| `notes` | `NVARCHAR(1000)` | NULL | ملاحظات |
-| `is_customer` | `BIT` | NOT NULL | هل هو عميل |
-| `is_supplier` | `BIT` | NOT NULL | هل هو مورد |
-| `is_active` | `BIT` | NOT NULL | حالة الطرف |
-| `created_at` | `DATETIME2` | NOT NULL | تاريخ الإنشاء |
-| `created_by` | `BIGINT` | FK, NULL | منشئ السجل |
+| `party_id` | `UUID` | PK | معرف الطرف |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `party_name` | `VARCHAR(200)` | NOT NULL | اسم الطرف |
+| `phone` | `VARCHAR(50)` | NULL | رقم الهاتف |
+| `email` | `VARCHAR(150)` | NULL | البريد الإلكتروني |
+| `address` | `VARCHAR(300)` | NULL | العنوان |
+| `notes` | `VARCHAR(1000)` | NULL | ملاحظات |
+| `is_customer` | `BOOLEAN` | NOT NULL | هل هو عميل |
+| `is_supplier` | `BOOLEAN` | NOT NULL | هل هو مورد |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة الطرف |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | تاريخ الإنشاء |
+| `created_by` | `UUID` | FK, NULL | منشئ السجل |
 
 **القيود:**
 - يجب أن يكون `is_customer = 1` أو `is_supplier = 1` على الأقل.
@@ -391,25 +393,25 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `sales_invoice_id` | `BIGINT` | PK | المعرف الداخلي |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `invoice_number` | `NVARCHAR(50)` | NOT NULL | رقم الفاتورة |
-| `invoice_date` | `DATETIME2` | NOT NULL | تاريخ الفاتورة |
-| `customer_id` | `BIGINT` | FK, NULL | العميل؛ السماح بالفراغ يحتاج اعتماداً لسيناريو البيع المباشر |
-| `status` | `NVARCHAR(20)` | NOT NULL | حالة الفاتورة |
-| `subtotal` | `DECIMAL(19,4)` | NOT NULL | مجموع البنود قبل خصم الفاتورة |
-| `discount_type` | `NVARCHAR(20)` | NULL | نوع الخصم |
-| `discount_value` | `DECIMAL(19,4)` | NOT NULL | قيمة الخصم |
-| `discount_amount` | `DECIMAL(19,4)` | NOT NULL | مبلغ الخصم المحسوب |
-| `total_amount` | `DECIMAL(19,4)` | NOT NULL | إجمالي الفاتورة |
-| `notes` | `NVARCHAR(1000)` | NULL | ملاحظات |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ الفاتورة |
-| `posted_at` | `DATETIME2` | NULL | وقت الاعتماد |
-| `posted_by` | `BIGINT` | FK, NULL | معتمد الفاتورة |
-| `cancelled_at` | `DATETIME2` | NULL | وقت الإلغاء |
-| `cancelled_by` | `BIGINT` | FK, NULL | منفذ الإلغاء |
-| `cancellation_reason` | `NVARCHAR(500)` | NULL | سبب الإلغاء |
+| `sales_invoice_id` | `UUID` | PK | المعرف الداخلي |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `invoice_number` | `VARCHAR(50)` | NOT NULL | رقم الفاتورة |
+| `invoice_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ الفاتورة |
+| `customer_id` | `UUID` | FK, NULL | العميل؛ السماح بالفراغ يحتاج اعتماداً لسيناريو البيع المباشر |
+| `status` | `VARCHAR(20)` | NOT NULL | حالة الفاتورة |
+| `subtotal` | `NUMERIC(19,4)` | NOT NULL | مجموع البنود قبل خصم الفاتورة |
+| `discount_type` | `VARCHAR(20)` | NULL | نوع الخصم |
+| `discount_value` | `NUMERIC(19,4)` | NOT NULL | قيمة الخصم |
+| `discount_amount` | `NUMERIC(19,4)` | NOT NULL | مبلغ الخصم المحسوب |
+| `total_amount` | `NUMERIC(19,4)` | NOT NULL | إجمالي الفاتورة |
+| `notes` | `VARCHAR(1000)` | NULL | ملاحظات |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ الفاتورة |
+| `posted_at` | `TIMESTAMPTZ` | NULL | وقت الاعتماد |
+| `posted_by` | `UUID` | FK, NULL | معتمد الفاتورة |
+| `cancelled_at` | `TIMESTAMPTZ` | NULL | وقت الإلغاء |
+| `cancelled_by` | `UUID` | FK, NULL | منفذ الإلغاء |
+| `cancellation_reason` | `VARCHAR(500)` | NULL | سبب الإلغاء |
 
 **القيود:**
 - `UNIQUE(store_id, invoice_number)`.
@@ -424,16 +426,16 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `sales_invoice_item_id` | `BIGINT` | PK | معرف البند |
-| `sales_invoice_id` | `BIGINT` | FK, NOT NULL | فاتورة البيع |
-| `product_id` | `BIGINT` | FK, NOT NULL | المنتج |
-| `description` | `NVARCHAR(300)` | NULL | وصف البند وقت البيع |
-| `quantity` | `DECIMAL(19,4)` | NOT NULL | الكمية |
-| `unit_price` | `DECIMAL(19,4)` | NOT NULL | سعر الوحدة |
-| `discount_type` | `NVARCHAR(20)` | NULL | نوع خصم البند |
-| `discount_value` | `DECIMAL(19,4)` | NOT NULL | قيمة الخصم |
-| `discount_amount` | `DECIMAL(19,4)` | NOT NULL | مبلغ الخصم |
-| `line_total` | `DECIMAL(19,4)` | NOT NULL | صافي قيمة البند |
+| `sales_invoice_item_id` | `UUID` | PK | معرف البند |
+| `sales_invoice_id` | `UUID` | FK, NOT NULL | فاتورة البيع |
+| `product_id` | `UUID` | FK, NOT NULL | المنتج |
+| `description` | `VARCHAR(300)` | NULL | وصف البند وقت البيع |
+| `quantity` | `NUMERIC(19,4)` | NOT NULL | الكمية |
+| `unit_price` | `NUMERIC(19,4)` | NOT NULL | سعر الوحدة |
+| `discount_type` | `VARCHAR(20)` | NULL | نوع خصم البند |
+| `discount_value` | `NUMERIC(19,4)` | NOT NULL | قيمة الخصم |
+| `discount_amount` | `NUMERIC(19,4)` | NOT NULL | مبلغ الخصم |
+| `line_total` | `NUMERIC(19,4)` | NOT NULL | صافي قيمة البند |
 
 **القيود:**
 - `quantity > 0`.
@@ -451,26 +453,26 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `purchase_invoice_id` | `BIGINT` | PK | المعرف الداخلي |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `invoice_number` | `NVARCHAR(50)` | NOT NULL | رقم فاتورة النظام |
-| `supplier_invoice_number` | `NVARCHAR(100)` | NULL | رقم فاتورة المورد إن وجد |
-| `invoice_date` | `DATETIME2` | NOT NULL | تاريخ الفاتورة |
-| `supplier_id` | `BIGINT` | FK, NOT NULL | المورد |
-| `status` | `NVARCHAR(20)` | NOT NULL | حالة الفاتورة |
-| `subtotal` | `DECIMAL(19,4)` | NOT NULL | مجموع البنود |
-| `discount_type` | `NVARCHAR(20)` | NULL | نوع الخصم |
-| `discount_value` | `DECIMAL(19,4)` | NOT NULL | قيمة الخصم |
-| `discount_amount` | `DECIMAL(19,4)` | NOT NULL | مبلغ الخصم |
-| `total_amount` | `DECIMAL(19,4)` | NOT NULL | الإجمالي |
-| `notes` | `NVARCHAR(1000)` | NULL | ملاحظات |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ الفاتورة |
-| `posted_at` | `DATETIME2` | NULL | وقت الاعتماد |
-| `posted_by` | `BIGINT` | FK, NULL | معتمد الفاتورة |
-| `cancelled_at` | `DATETIME2` | NULL | وقت الإلغاء |
-| `cancelled_by` | `BIGINT` | FK, NULL | منفذ الإلغاء |
-| `cancellation_reason` | `NVARCHAR(500)` | NULL | سبب الإلغاء |
+| `purchase_invoice_id` | `UUID` | PK | المعرف الداخلي |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `invoice_number` | `VARCHAR(50)` | NOT NULL | رقم فاتورة النظام |
+| `supplier_invoice_number` | `VARCHAR(100)` | NULL | رقم فاتورة المورد إن وجد |
+| `invoice_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ الفاتورة |
+| `supplier_id` | `UUID` | FK, NOT NULL | المورد |
+| `status` | `VARCHAR(20)` | NOT NULL | حالة الفاتورة |
+| `subtotal` | `NUMERIC(19,4)` | NOT NULL | مجموع البنود |
+| `discount_type` | `VARCHAR(20)` | NULL | نوع الخصم |
+| `discount_value` | `NUMERIC(19,4)` | NOT NULL | قيمة الخصم |
+| `discount_amount` | `NUMERIC(19,4)` | NOT NULL | مبلغ الخصم |
+| `total_amount` | `NUMERIC(19,4)` | NOT NULL | الإجمالي |
+| `notes` | `VARCHAR(1000)` | NULL | ملاحظات |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ الفاتورة |
+| `posted_at` | `TIMESTAMPTZ` | NULL | وقت الاعتماد |
+| `posted_by` | `UUID` | FK, NULL | معتمد الفاتورة |
+| `cancelled_at` | `TIMESTAMPTZ` | NULL | وقت الإلغاء |
+| `cancelled_by` | `UUID` | FK, NULL | منفذ الإلغاء |
+| `cancellation_reason` | `VARCHAR(500)` | NULL | سبب الإلغاء |
 
 **القيود:**
 - `UNIQUE(store_id, invoice_number)`.
@@ -483,16 +485,16 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `purchase_invoice_item_id` | `BIGINT` | PK | معرف البند |
-| `purchase_invoice_id` | `BIGINT` | FK, NOT NULL | فاتورة الشراء |
-| `product_id` | `BIGINT` | FK, NOT NULL | المنتج |
-| `description` | `NVARCHAR(300)` | NULL | وصف البند وقت الشراء |
-| `quantity` | `DECIMAL(19,4)` | NOT NULL | الكمية |
-| `unit_cost` | `DECIMAL(19,4)` | NOT NULL | تكلفة الوحدة |
-| `discount_type` | `NVARCHAR(20)` | NULL | نوع الخصم |
-| `discount_value` | `DECIMAL(19,4)` | NOT NULL | قيمة الخصم |
-| `discount_amount` | `DECIMAL(19,4)` | NOT NULL | مبلغ الخصم |
-| `line_total` | `DECIMAL(19,4)` | NOT NULL | صافي قيمة البند |
+| `purchase_invoice_item_id` | `UUID` | PK | معرف البند |
+| `purchase_invoice_id` | `UUID` | FK, NOT NULL | فاتورة الشراء |
+| `product_id` | `UUID` | FK, NOT NULL | المنتج |
+| `description` | `VARCHAR(300)` | NULL | وصف البند وقت الشراء |
+| `quantity` | `NUMERIC(19,4)` | NOT NULL | الكمية |
+| `unit_cost` | `NUMERIC(19,4)` | NOT NULL | تكلفة الوحدة |
+| `discount_type` | `VARCHAR(20)` | NULL | نوع الخصم |
+| `discount_value` | `NUMERIC(19,4)` | NOT NULL | قيمة الخصم |
+| `discount_amount` | `NUMERIC(19,4)` | NOT NULL | مبلغ الخصم |
+| `line_total` | `NUMERIC(19,4)` | NOT NULL | صافي قيمة البند |
 
 **القيود:**
 - `quantity > 0`.
@@ -510,22 +512,22 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `payment_transaction_id` | `BIGINT` | PK | معرف الحركة |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `transaction_number` | `NVARCHAR(50)` | NOT NULL | رقم الحركة |
-| `transaction_type` | `NVARCHAR(20)` | NOT NULL | `Receipt` أو `Payment` |
-| `party_id` | `BIGINT` | FK, NULL | العميل أو المورد |
-| `transaction_date` | `DATETIME2` | NOT NULL | تاريخ الحركة |
-| `amount` | `DECIMAL(19,4)` | NOT NULL | المبلغ الفعلي |
-| `payment_method` | `NVARCHAR(50)` | NULL | طريقة الدفع |
-| `description` | `NVARCHAR(500)` | NULL | الوصف |
-| `status` | `NVARCHAR(20)` | NOT NULL | حالة الحركة |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ الحركة |
-| `posted_at` | `DATETIME2` | NULL | وقت الاعتماد |
-| `posted_by` | `BIGINT` | FK, NULL | معتمد الحركة |
-| `cashbox_id` | `BIGINT` | FK, NULL | الصندوق المرتبط |
-| `reversal_of_id` | `BIGINT` | FK, NULL | الحركة الأصلية التي يتم عكسها |
+| `payment_transaction_id` | `UUID` | PK | معرف الحركة |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `transaction_number` | `VARCHAR(50)` | NOT NULL | رقم الحركة |
+| `transaction_type` | `VARCHAR(20)` | NOT NULL | `Receipt` أو `Payment` |
+| `party_id` | `UUID` | FK, NULL | العميل أو المورد |
+| `transaction_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ الحركة |
+| `amount` | `NUMERIC(19,4)` | NOT NULL | المبلغ الفعلي |
+| `payment_method` | `VARCHAR(50)` | NULL | طريقة الدفع |
+| `description` | `VARCHAR(500)` | NULL | الوصف |
+| `status` | `VARCHAR(20)` | NOT NULL | حالة الحركة |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ الحركة |
+| `posted_at` | `TIMESTAMPTZ` | NULL | وقت الاعتماد |
+| `posted_by` | `UUID` | FK, NULL | معتمد الحركة |
+| `cashbox_id` | `UUID` | FK, NULL | الصندوق المرتبط |
+| `reversal_of_id` | `UUID` | FK, NULL | الحركة الأصلية التي يتم عكسها |
 
 **القيود:**
 - `amount > 0`.
@@ -542,14 +544,14 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `payment_allocation_id` | `BIGINT` | PK | معرف التخصيص |
-| `payment_transaction_id` | `BIGINT` | FK, NOT NULL | حركة القبض أو الدفع |
-| `invoice_type` | `NVARCHAR(20)` | NOT NULL | `Sales` أو `Purchase` |
-| `sales_invoice_id` | `BIGINT` | FK, NULL | فاتورة البيع عند تخصيص قبض |
-| `purchase_invoice_id` | `BIGINT` | FK, NULL | فاتورة الشراء عند تخصيص دفع |
-| `allocated_amount` | `DECIMAL(19,4)` | NOT NULL | المبلغ المخصص |
-| `created_at` | `DATETIME2` | NOT NULL | وقت التخصيص |
-| `created_by` | `BIGINT` | FK, NULL | منشئ التخصيص |
+| `payment_allocation_id` | `UUID` | PK | معرف التخصيص |
+| `payment_transaction_id` | `UUID` | FK, NOT NULL | حركة القبض أو الدفع |
+| `invoice_type` | `VARCHAR(20)` | NOT NULL | `Sales` أو `Purchase` |
+| `sales_invoice_id` | `UUID` | FK, NULL | فاتورة البيع عند تخصيص قبض |
+| `purchase_invoice_id` | `UUID` | FK, NULL | فاتورة الشراء عند تخصيص دفع |
+| `allocated_amount` | `NUMERIC(19,4)` | NOT NULL | المبلغ المخصص |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت التخصيص |
+| `created_by` | `UUID` | FK, NULL | منشئ التخصيص |
 
 **القيود:**
 - يجب تحديد فاتورة واحدة فقط في كل سجل تخصيص.
@@ -571,30 +573,30 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `cashbox_id` | `BIGINT` | PK | معرف الصندوق |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `cashbox_name` | `NVARCHAR(150)` | NOT NULL | اسم الصندوق |
-| `opening_balance` | `DECIMAL(19,4)` | NOT NULL | الرصيد الافتتاحي |
-| `is_active` | `BIT` | NOT NULL | حالة الصندوق |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NULL | منشئ الصندوق |
+| `cashbox_id` | `UUID` | PK | معرف الصندوق |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `cashbox_name` | `VARCHAR(150)` | NOT NULL | اسم الصندوق |
+| `opening_balance` | `NUMERIC(19,4)` | NOT NULL | الرصيد الافتتاحي |
+| `is_active` | `BOOLEAN` | NOT NULL | حالة الصندوق |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NULL | منشئ الصندوق |
 
 ## 10.2 جدول حركات الصندوق `cashbox_transactions`
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `cashbox_transaction_id` | `BIGINT` | PK | معرف الحركة |
-| `cashbox_id` | `BIGINT` | FK, NOT NULL | الصندوق |
-| `transaction_date` | `DATETIME2` | NOT NULL | تاريخ الحركة |
-| `direction` | `NVARCHAR(10)` | NOT NULL | `In` أو `Out` |
-| `amount` | `DECIMAL(19,4)` | NOT NULL | المبلغ |
-| `source_type` | `NVARCHAR(30)` | NOT NULL | نوع المصدر |
-| `source_id` | `BIGINT` | NOT NULL | معرف المصدر |
-| `description` | `NVARCHAR(500)` | NULL | الوصف |
-| `status` | `NVARCHAR(20)` | NOT NULL | حالة الحركة |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ الحركة |
-| `reversal_of_id` | `BIGINT` | FK, NULL | الحركة الأصلية عند العكس |
+| `cashbox_transaction_id` | `UUID` | PK | معرف الحركة |
+| `cashbox_id` | `UUID` | FK, NOT NULL | الصندوق |
+| `transaction_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ الحركة |
+| `direction` | `VARCHAR(10)` | NOT NULL | `In` أو `Out` |
+| `amount` | `NUMERIC(19,4)` | NOT NULL | المبلغ |
+| `source_type` | `VARCHAR(30)` | NOT NULL | نوع المصدر |
+| `source_id` | `UUID` | NOT NULL | معرف المصدر |
+| `description` | `VARCHAR(500)` | NULL | الوصف |
+| `status` | `VARCHAR(20)` | NOT NULL | حالة الحركة |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ الحركة |
+| `reversal_of_id` | `UUID` | FK, NULL | الحركة الأصلية عند العكس |
 
 **أنواع المصادر المقترحة:**
 - `PaymentReceipt`
@@ -620,27 +622,27 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `expense_category_id` | `BIGINT` | PK | معرف التصنيف |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `category_name` | `NVARCHAR(150)` | NOT NULL | اسم التصنيف |
-| `description` | `NVARCHAR(500)` | NULL | الوصف |
-| `is_active` | `BIT` | NOT NULL | الحالة |
+| `expense_category_id` | `UUID` | PK | معرف التصنيف |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `category_name` | `VARCHAR(150)` | NOT NULL | اسم التصنيف |
+| `description` | `VARCHAR(500)` | NULL | الوصف |
+| `is_active` | `BOOLEAN` | NOT NULL | الحالة |
 
 ## 11.2 جدول المصروفات `expenses`
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `expense_id` | `BIGINT` | PK | معرف المصروف |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `expense_category_id` | `BIGINT` | FK, NOT NULL | تصنيف المصروف |
-| `expense_date` | `DATETIME2` | NOT NULL | تاريخ المصروف |
-| `amount` | `DECIMAL(19,4)` | NOT NULL | قيمة المصروف |
-| `description` | `NVARCHAR(500)` | NULL | وصف المصروف |
-| `payment_transaction_id` | `BIGINT` | FK, NULL | حركة الدفع المرتبطة |
-| `cashbox_transaction_id` | `BIGINT` | FK, NULL | حركة الصندوق المرتبطة عند اعتماد هذا الربط |
-| `status` | `NVARCHAR(20)` | NOT NULL | الحالة |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ المصروف |
+| `expense_id` | `UUID` | PK | معرف المصروف |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `expense_category_id` | `UUID` | FK, NOT NULL | تصنيف المصروف |
+| `expense_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ المصروف |
+| `amount` | `NUMERIC(19,4)` | NOT NULL | قيمة المصروف |
+| `description` | `VARCHAR(500)` | NULL | وصف المصروف |
+| `payment_transaction_id` | `UUID` | FK, NULL | حركة الدفع المرتبطة |
+| `cashbox_transaction_id` | `UUID` | FK, NULL | حركة الصندوق المرتبطة عند اعتماد هذا الربط |
+| `status` | `VARCHAR(20)` | NOT NULL | الحالة |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ المصروف |
 
 **القاعدة:** المصروف المدفوع من الصندوق يجب أن يرتبط بحركة دفع واحدة متوافقة، حتى لا يخصم المبلغ من الصندوق مرتين.
 
@@ -648,27 +650,27 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `income_category_id` | `BIGINT` | PK | معرف التصنيف |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `category_name` | `NVARCHAR(150)` | NOT NULL | اسم التصنيف |
-| `description` | `NVARCHAR(500)` | NULL | الوصف |
-| `is_active` | `BIT` | NOT NULL | الحالة |
+| `income_category_id` | `UUID` | PK | معرف التصنيف |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `category_name` | `VARCHAR(150)` | NOT NULL | اسم التصنيف |
+| `description` | `VARCHAR(500)` | NULL | الوصف |
+| `is_active` | `BOOLEAN` | NOT NULL | الحالة |
 
 ## 11.4 جدول الإيرادات الأخرى `other_incomes`
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `other_income_id` | `BIGINT` | PK | معرف الإيراد |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `income_category_id` | `BIGINT` | FK, NOT NULL | تصنيف الإيراد |
-| `income_date` | `DATETIME2` | NOT NULL | تاريخ الإيراد |
-| `amount` | `DECIMAL(19,4)` | NOT NULL | قيمة الإيراد |
-| `description` | `NVARCHAR(500)` | NULL | الوصف |
-| `payment_transaction_id` | `BIGINT` | FK, NULL | حركة القبض المرتبطة |
-| `cashbox_transaction_id` | `BIGINT` | FK, NULL | حركة الصندوق المرتبطة |
-| `status` | `NVARCHAR(20)` | NOT NULL | الحالة |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ السجل |
+| `other_income_id` | `UUID` | PK | معرف الإيراد |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `income_category_id` | `UUID` | FK, NOT NULL | تصنيف الإيراد |
+| `income_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ الإيراد |
+| `amount` | `NUMERIC(19,4)` | NOT NULL | قيمة الإيراد |
+| `description` | `VARCHAR(500)` | NULL | الوصف |
+| `payment_transaction_id` | `UUID` | FK, NULL | حركة القبض المرتبطة |
+| `cashbox_transaction_id` | `UUID` | FK, NULL | حركة الصندوق المرتبطة |
+| `status` | `VARCHAR(20)` | NOT NULL | الحالة |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ السجل |
 
 **القاعدة:** لا يضاف الإيراد إلى رصيد الصندوق إلا إذا تم قبضه فعلياً. الإيراد غير المقبوض لا يمثل نقداً داخل الصندوق.
 
@@ -682,24 +684,24 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `inventory_movement_id` | `BIGINT` | PK | معرف الحركة |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `product_id` | `BIGINT` | FK, NOT NULL | المنتج |
-| `movement_date` | `DATETIME2` | NOT NULL | تاريخ الحركة |
-| `movement_type` | `NVARCHAR(30)` | NOT NULL | نوع الحركة |
-| `quantity_in` | `DECIMAL(19,4)` | NOT NULL | كمية واردة |
-| `quantity_out` | `DECIMAL(19,4)` | NOT NULL | كمية صادرة |
-| `source_type` | `NVARCHAR(30)` | NOT NULL | نوع مصدر الحركة |
-| `source_id` | `BIGINT` | NOT NULL | معرف مصدر الحركة |
-| `source_item_id` | `BIGINT` | NULL | معرف بند المصدر |
-| `unit_cost` | `DECIMAL(19,4)` | NULL | تكلفة مرجعية للحركة عند الحاجة |
-| `description` | `NVARCHAR(500)` | NULL | الوصف |
-| `status` | `NVARCHAR(20)` | NOT NULL | الحالة |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ الحركة |
-| `posted_at` | `DATETIME2` | NULL | وقت الاعتماد |
-| `posted_by` | `BIGINT` | FK, NULL | معتمد الحركة |
-| `reversal_of_id` | `BIGINT` | FK, NULL | الحركة الأصلية المعكوسة |
+| `inventory_movement_id` | `UUID` | PK | معرف الحركة |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `product_id` | `UUID` | FK, NOT NULL | المنتج |
+| `movement_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ الحركة |
+| `movement_type` | `VARCHAR(30)` | NOT NULL | نوع الحركة |
+| `quantity_in` | `NUMERIC(19,4)` | NOT NULL | كمية واردة |
+| `quantity_out` | `NUMERIC(19,4)` | NOT NULL | كمية صادرة |
+| `source_type` | `VARCHAR(30)` | NOT NULL | نوع مصدر الحركة |
+| `source_id` | `UUID` | NOT NULL | معرف مصدر الحركة |
+| `source_item_id` | `UUID` | NULL | معرف بند المصدر |
+| `unit_cost` | `NUMERIC(19,4)` | NULL | تكلفة مرجعية للحركة عند الحاجة |
+| `description` | `VARCHAR(500)` | NULL | الوصف |
+| `status` | `VARCHAR(20)` | NOT NULL | الحالة |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ الحركة |
+| `posted_at` | `TIMESTAMPTZ` | NULL | وقت الاعتماد |
+| `posted_by` | `UUID` | FK, NULL | معتمد الحركة |
+| `reversal_of_id` | `UUID` | FK, NULL | الحركة الأصلية المعكوسة |
 
 **أنواع الحركات المقترحة:**
 - `OpeningStock`: رصيد افتتاحي.
@@ -724,29 +726,29 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `stock_adjustment_id` | `BIGINT` | PK | معرف التسوية |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `adjustment_number` | `NVARCHAR(50)` | NOT NULL | رقم التسوية |
-| `adjustment_date` | `DATETIME2` | NOT NULL | تاريخ التسوية |
-| `reason` | `NVARCHAR(500)` | NOT NULL | سبب التسوية |
-| `status` | `NVARCHAR(20)` | NOT NULL | الحالة |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإنشاء |
-| `created_by` | `BIGINT` | FK, NOT NULL | منشئ التسوية |
-| `posted_at` | `DATETIME2` | NULL | وقت الاعتماد |
-| `posted_by` | `BIGINT` | FK, NULL | معتمد التسوية |
+| `stock_adjustment_id` | `UUID` | PK | معرف التسوية |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `adjustment_number` | `VARCHAR(50)` | NOT NULL | رقم التسوية |
+| `adjustment_date` | `TIMESTAMPTZ` | NOT NULL | تاريخ التسوية |
+| `reason` | `VARCHAR(500)` | NOT NULL | سبب التسوية |
+| `status` | `VARCHAR(20)` | NOT NULL | الحالة |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإنشاء |
+| `created_by` | `UUID` | FK, NOT NULL | منشئ التسوية |
+| `posted_at` | `TIMESTAMPTZ` | NULL | وقت الاعتماد |
+| `posted_by` | `UUID` | FK, NULL | معتمد التسوية |
 
 ## 12.3 جدول بنود تسوية المخزون `stock_adjustment_items`
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `stock_adjustment_item_id` | `BIGINT` | PK | معرف البند |
-| `stock_adjustment_id` | `BIGINT` | FK, NOT NULL | التسوية |
-| `product_id` | `BIGINT` | FK, NOT NULL | المنتج |
-| `adjustment_direction` | `NVARCHAR(10)` | NOT NULL | `Increase` أو `Decrease` |
-| `quantity` | `DECIMAL(19,4)` | NOT NULL | مقدار التعديل |
-| `quantity_before` | `DECIMAL(19,4)` | NOT NULL | الكمية قبل التسوية |
-| `quantity_after` | `DECIMAL(19,4)` | NOT NULL | الكمية بعد التسوية |
-| `inventory_movement_id` | `BIGINT` | FK, NULL | حركة المخزون الناتجة |
+| `stock_adjustment_item_id` | `UUID` | PK | معرف البند |
+| `stock_adjustment_id` | `UUID` | FK, NOT NULL | التسوية |
+| `product_id` | `UUID` | FK, NOT NULL | المنتج |
+| `adjustment_direction` | `VARCHAR(10)` | NOT NULL | `Increase` أو `Decrease` |
+| `quantity` | `NUMERIC(19,4)` | NOT NULL | مقدار التعديل |
+| `quantity_before` | `NUMERIC(19,4)` | NOT NULL | الكمية قبل التسوية |
+| `quantity_after` | `NUMERIC(19,4)` | NOT NULL | الكمية بعد التسوية |
+| `inventory_movement_id` | `UUID` | FK, NULL | حركة المخزون الناتجة |
 
 **القيود:**
 - `quantity > 0`.
@@ -826,17 +828,17 @@
 
 | الحقل | النوع | القيود | الوصف |
 |---|---|---|---|
-| `audit_log_id` | `BIGINT` | PK | معرف السجل |
-| `store_id` | `BIGINT` | FK, NOT NULL | المتجر |
-| `user_id` | `BIGINT` | FK, NULL | المستخدم |
-| `action_type` | `NVARCHAR(50)` | NOT NULL | نوع الإجراء |
-| `entity_name` | `NVARCHAR(100)` | NOT NULL | اسم الجدول أو الكيان |
-| `entity_id` | `BIGINT` | NOT NULL | معرف السجل المتأثر |
-| `old_values` | `NVARCHAR(MAX)` | NULL | القيم السابقة عند الحاجة |
-| `new_values` | `NVARCHAR(MAX)` | NULL | القيم الجديدة عند الحاجة |
-| `reason` | `NVARCHAR(500)` | NULL | سبب الإجراء |
-| `created_at` | `DATETIME2` | NOT NULL | وقت الإجراء |
-| `ip_address` | `NVARCHAR(50)` | NULL | عنوان الاتصال عند الحاجة |
+| `audit_log_id` | `UUID` | PK | معرف السجل |
+| `store_id` | `UUID` | FK, NOT NULL | المتجر |
+| `user_id` | `UUID` | FK, NULL | المستخدم |
+| `action_type` | `VARCHAR(50)` | NOT NULL | نوع الإجراء |
+| `entity_name` | `VARCHAR(100)` | NOT NULL | اسم الجدول أو الكيان |
+| `entity_id` | `UUID` | NOT NULL | معرف السجل المتأثر |
+| `old_values` | `TEXT` | NULL | القيم السابقة عند الحاجة |
+| `new_values` | `TEXT` | NULL | القيم الجديدة عند الحاجة |
+| `reason` | `VARCHAR(500)` | NULL | سبب الإجراء |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | وقت الإجراء |
+| `ip_address` | `VARCHAR(50)` | NULL | عنوان الاتصال عند الحاجة |
 
 **الأحداث التي يجب تسجيلها:**
 - إنشاء سجل.
@@ -1071,16 +1073,16 @@
 
 | الحقل | النوع | الوصف |
 |---|---|---|
-| `backup_log_id` | `BIGINT` PK | معرف العملية |
-| `store_id` | `BIGINT` FK | المتجر |
-| `operation_type` | `NVARCHAR(20)` | Backup أو Restore |
-| `file_name` | `NVARCHAR(300)` | اسم الملف |
-| `file_path` | `NVARCHAR(1000)` | المسار |
-| `status` | `NVARCHAR(20)` | النتيجة |
-| `started_at` | `DATETIME2` | وقت البداية |
-| `completed_at` | `DATETIME2 NULL` | وقت الانتهاء |
-| `user_id` | `BIGINT FK` | المستخدم |
-| `message` | `NVARCHAR(1000)` | رسالة النتيجة |
+| `backup_log_id` | `UUID` PK | معرف العملية |
+| `store_id` | `UUID` FK | المتجر |
+| `operation_type` | `VARCHAR(20)` | Backup أو Restore |
+| `file_name` | `VARCHAR(300)` | اسم الملف |
+| `file_path` | `VARCHAR(1000)` | المسار |
+| `status` | `VARCHAR(20)` | النتيجة |
+| `started_at` | `TIMESTAMPTZ` | وقت البداية |
+| `completed_at` | `TIMESTAMPTZ NULL` | وقت الانتهاء |
+| `user_id` | `UUID FK` | المستخدم |
+| `message` | `VARCHAR(1000)` | رسالة النتيجة |
 
 لا يحل هذا الجدول محل النسخة الاحتياطية نفسها؛ فهو يسجل معلومات العملية فقط.
 
@@ -1110,7 +1112,7 @@
 | المعرف | القرار | أثره على قاعدة البيانات | الحالة |
 |---|---|---|---|
 | DEC-001 | العملة المعتمدة | `stores.currency_code` ودقة المبالغ والعرض | مفتوح |
-| DEC-002 | دقة المبالغ والكميات | دقة حقول `DECIMAL` | مفتوح |
+| DEC-002 | دقة المبالغ والكميات | دقة حقول `NUMERIC` | مفتوح |
 | DEC-003 | طريقة التقريب وتوقيته | حساب البنود والإجماليات والتقارير | مفتوح |
 | DEC-004 | سياسة الخصومات | خصم البند وخصم الفاتورة والحدود والصلاحيات | مفتوح |
 | DEC-005 | الرصيد الدائن والدفع الزائد | تخصيص المدفوعات وأرصدة الأطراف | مفتوح |

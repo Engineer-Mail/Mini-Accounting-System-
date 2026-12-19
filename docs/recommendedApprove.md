@@ -15,13 +15,13 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 | البند | القرار المقترح |
 |---|---|
 | نمط النظام | تطبيق لمتجر واحد، دون دعم فروع متعددة في الإصدار الأول |
-| Backend | ASP.NET Core Web API — C# |
-| ORM | Entity Framework Core |
-| قاعدة البيانات | Microsoft SQL Server |
+| Backend | NestJS — TypeScript |
+| ORM | Prisma |
+| قاعدة البيانات | PostgreSQL |
 | API | REST JSON، بإصدار `/api/v1` |
 | Frontend | React + TypeScript |
-| المعرفات | `uniqueidentifier` (UUID) للمفاتيح الأساسية |
-| التوقيت | تخزين التواريخ الزمنية بصيغة UTC، وعرضها حسب إعداد التشغيل |
+| المعرفات | UUID للمفاتيح الأساسية |
+| التوقيت | `TIMESTAMPTZ`، وقيم ISO-8601 في API |
 | اللغة | أسماء الحقول والـ API بالإنجليزية، والواجهة عربية RTL |
 | الحذف | تعطيل/أرشفة البيانات المرجعية عند الحاجة؛ عدم حذف الحركات المالية أو المخزنية المعتمدة |
 | المعاملات | اعتماد الفاتورة وآثارها المالية والمخزنية ضمن معاملة قاعدة بيانات واحدة |
@@ -44,15 +44,15 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 ## 2. تصميم قاعدة البيانات المقترح
 
 ### 2.1 اصطلاحات عامة
-- كل جدول يحتوي `Id uniqueidentifier` كمفتاح أساسي.
-- حقول الإنشاء: `CreatedAtUtc datetime2`, `CreatedByUserId uniqueidentifier`.
-- حقول التعديل عند الحاجة: `UpdatedAtUtc`, `UpdatedByUserId`.
-- استخدم `decimal(18, 4)` للكميات، و`decimal(19, 4)` للمبالغ مؤقتاً؛ يجب تثبيت دقة العملة والتقريب بقرار رسمي.
-- استخدم `nvarchar` للنصوص.
+- كل جدول يحتوي `id UUID` كمفتاح أساسي.
+- حقول الإنشاء: `created_at TIMESTAMPTZ`, `created_by UUID`.
+- حقول التعديل عند الحاجة: `updated_at`, `updated_by`.
+- استخدم `NUMERIC(19,4)` للمبالغ والكميات مؤقتاً؛ يجب تثبيت دقة العملة والتقريب بقرار رسمي.
+- استخدم `VARCHAR(n)` للنصوص المحدودة و`TEXT` للنصوص الطويلة.
 - كل FK عليه فهرس مناسب.
-- أضف `rowversion` للجداول التي قد تعدل بالتزامن، مثل الفواتير والمنتجات وإعدادات المتجر.
+- استخدم قفل الصفوف أو تحديثاً مشروطاً للجداول التي قد تعدل بالتزامن، مثل الفواتير والمنتجات وإعدادات المتجر.
 - استخدم قيود `CHECK` للقيم الموجبة والحالات الممكنة حيثما أمكن.
-- أسماء الجداول والحقول بصيغة PascalCase في C# ويفضل توحيدها في SQL.
+- أسماء الجداول والحقول بصيغة `snake_case` في PostgreSQL وPrisma.
 
 ### 2.2 الجداول الأساسية
 
@@ -62,13 +62,13 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 
 | الحقل | النوع | ملاحظات |
 |---|---|---|
-| Id | uniqueidentifier PK | |
-| UserName | nvarchar(100) | فريد |
-| DisplayName | nvarchar(200) | |
-| PasswordHash | nvarchar(500) | لا تحفظ كلمة المرور نصاً |
-| IsActive | bit | |
-| LastLoginAtUtc | datetime2 NULL | |
-| CreatedAtUtc | datetime2 | |
+| id | UUID PK | |
+| username | VARCHAR(100) | فريد |
+| display_name | VARCHAR(200) | |
+| password_hash | TEXT | لا تحفظ كلمة المرور نصاً |
+| is_active | BOOLEAN | |
+| last_login_at | TIMESTAMPTZ NULL | |
+| created_at | TIMESTAMPTZ | |
 
 **Roles**
 - `Id`, `Name`, `Description`, `IsSystemRole`.
@@ -93,16 +93,16 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 
 | الحقل | النوع | ملاحظات |
 |---|---|---|
-| Id | uniqueidentifier PK | |
-| Code | nvarchar(80) | فريد عند استخدامه |
-| Name | nvarchar(200) | مطلوب |
-| CategoryId | uniqueidentifier FK NULL | |
-| UnitName | nvarchar(50) | وحدة القياس |
-| SalePrice | decimal(19,4) | السعر الافتراضي |
-| PurchaseCost | decimal(19,4) | تكلفة مرجعية |
-| ReorderLevel | decimal(18,4) | حد إعادة الطلب |
-| IsActive | bit | |
-| RowVersion | rowversion | |
+| id | UUID PK | |
+| code | VARCHAR(80) | فريد عند استخدامه |
+| name | VARCHAR(200) | مطلوب |
+| category_id | UUID FK NULL | |
+| unit_name | VARCHAR(50) | وحدة القياس |
+| selling_price | NUMERIC(19,4) | السعر الافتراضي |
+| reference_cost | NUMERIC(19,4) | تكلفة مرجعية |
+| reorder_level | NUMERIC(19,4) | حد إعادة الطلب |
+| is_active | BOOLEAN | |
+| version | INTEGER | قفل متفائل عند الحاجة |
 
 **Parties** (اختياري لتوحيد بيانات العملاء والموردين)
 - `Id`, `PartyType` (`Customer`, `Supplier`, `Both`)، `Name`, `Phone NULL`, `Address NULL`, `Notes NULL`, `IsActive`.
@@ -120,7 +120,7 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 - `Notes NULL`
 - `ConfirmedAtUtc NULL`, `ConfirmedByUserId NULL`
 - `ReversedAtUtc NULL`, `ReversedByUserId NULL`, `ReversalReason NULL`
-- `CreatedAtUtc`, `CreatedByUserId`, `RowVersion`
+- `created_at`, `created_by`, `version`
 
 **SalesInvoiceItems**
 - `Id`, `SalesInvoiceId FK`, `ProductId FK`
@@ -169,7 +169,7 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 - `PaymentDate`
 - `CreatedAtUtc`, `CreatedByUserId`
 
-> يجب ضمان أن كل دفعة مرتبطة بفاتورة واحدة فقط، وألا يكون حقلا الفاتورة فارغين معاً أو ممتلئين معاً. ويمكن بدلاً من هذا الجدول إنشاء `SalesInvoicePayments` و`PurchaseInvoicePayments` منفصلين إذا كان ذلك أوضح لفريق EF Core.
+> يجب ضمان أن كل دفعة مرتبطة بفاتورة واحدة فقط، وألا يكون حقلا الفاتورة فارغين معاً أو ممتلئين معاً. ويمكن بدلاً من هذا الجدول إنشاء جداول تخصيص منفصلة إذا كان ذلك أوضح لفريق Prisma.
 
 **Expenses**
 - `Id`, `CategoryName` أو `ExpenseCategoryId`, `Amount`, `ExpenseDate`, `Description`, `CashTransactionId FK`, `CreatedAtUtc`, `CreatedByUserId`.
@@ -184,7 +184,7 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 - `PartyId FK`
 - `EntryDate`
 - `EntryType` (`Sale`, `Purchase`, `CustomerReceipt`, `SupplierPayment`, `Adjustment`, `Reversal`)
-- `Debit`, `Credit` (قيمة واحدة فقط موجبة حسب اتجاه القيد)
+- `debit_amount`, `credit_amount` (قيمة واحدة فقط موجبة حسب اتجاه القيد)
 - `SourceType`, `SourceId`
 - `Description`
 - `CreatedAtUtc`, `CreatedByUserId`
@@ -195,7 +195,7 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 #### F. المخزون
 
 **InventoryBalances**
-- `Id`, `ProductId FK` (فريد)، `QuantityOnHand`, `UpdatedAtUtc`, `RowVersion`.
+- `id`, `product_id FK` (فريد)، `quantity_on_hand`, `updated_at`, `version`.
 
 **InventoryTransactions**
 - `Id`
@@ -228,7 +228,7 @@ content = r"""# Recommended Approval — تصميم قاعدة البيانات 
 - `AllowNegativeStock` (الافتراضي `false`)
 - `AllowCreditBalance` (لا يفعّل قبل اعتماد السياسة)
 - `DecimalPrecision`, `RoundingMode` (قيمها النهائية تنتظر الاعتماد)
-- `UpdatedAtUtc`, `UpdatedByUserId`, `RowVersion`.
+- `updated_at`, `updated_by`, `version`.
 
 **AuditLogs**
 - `Id`, `UserId`, `Action`, `EntityName`, `EntityId`, `OccurredAtUtc`, `Reason NULL`, `BeforeJson NULL`, `AfterJson NULL`, `CorrelationId`.
@@ -264,7 +264,7 @@ erDiagram
 - Check: الكميات والمبالغ المالية موجبة في الحركات؛ `QuantityIn` و`QuantityOut` لا يكونان موجبين معاً؛ لا يسمح بحالة فاتورة غير معروفة.
 - FK: منع حذف المنتج أو الطرف إذا كان له تاريخ حركات؛ استخدم `IsActive=false`.
 - منع تكرار أثر اعتماد الفاتورة عبر قيد/مفتاح مرجعي فريد لحركة المصدر أو سجل معالجة اعتماد.
-- استخدم `rowversion` أو concurrency token لمنع اعتماد/تعديل سجل قديم بالتزامن.
+- استخدم قفل صف أو token تزامن لمنع اعتماد/تعديل سجل قديم بالتزامن.
 
 ---
 
@@ -669,7 +669,7 @@ erDiagram
 
 ### ضوابط مشاركة قاعدة البيانات
 1. لا ينشئ أي عضو جدولاً مشتركاً أو يغير اسماً/نوع حقل دون PR وموافقة مسؤول التكامل.
-2. لا يعدل عضوان Migration متعارضاً في الوقت نفسه.
+2. لا يعدل عضوان migration متعارضاً في الوقت نفسه.
 3. كل عضو يلتزم بعقود API الواردة هنا أو يطلب تعديلها قبل التنفيذ.
 4. تغييرات العقد تتطلب تحديث هذا الملف وملف OpenAPI وواجهات React المتأثرة.
 5. لا يكتب عضو في جداول وحدة أخرى مباشرة من خارج طبقة التطبيق/الخدمة المتفق عليها.
@@ -726,7 +726,7 @@ erDiagram
 - [ ] اعتماد أسماء الصلاحيات وآلية التحقق منها.
 - [ ] حسم القرارات التجارية التي تؤثر في الحسابات والترقيم.
 - [ ] إنشاء ملف OpenAPI/Swagger مطابق لهذه العقود.
-- [ ] إنشاء EF Core migrations أولية ومراجعتها قبل دمجها.
+- [ ] إنشاء Prisma migrations أولية ومراجعتها قبل دمجها.
 
 ## 12. معيار اعتبار هذا المستند معتمداً
 

@@ -13,6 +13,7 @@
 | النطاق | Release 1 — متجر واحد |
 | لغة النظام | العربية |
 | اتجاه الواجهة | RTL |
+| الأساس التقني المقترح | Node.js + NestJS + TypeScript، PostgreSQL + Prisma، Modular Monolith + Clean Architecture |
 
 ---
 
