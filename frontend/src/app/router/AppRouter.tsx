@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
+import { LoginPage } from '../../features/auth/pages/LoginPage';
 import { apiClient } from '../../services/api/api-client';
 import type { ApiSuccess, HealthResponse } from '../../types/api.types';
 import { AppLayout } from '../layouts/AppLayout';
@@ -62,48 +64,51 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<DashboardHome />} />
-          <Route
-            path="sales"
-            element={<ModulePlaceholder title="وحدة المبيعات" />}
-          />
-          <Route
-            path="purchases"
-            element={<ModulePlaceholder title="وحدة المشتريات" />}
-          />
-          <Route
-            path="products"
-            element={<ModulePlaceholder title="المنتجات والتصنيفات" />}
-          />
-          <Route
-            path="parties"
-            element={<ModulePlaceholder title="العملاء والموردون (جدول موحد)" />}
-          />
-          <Route
-            path="cashbox"
-            element={<ModulePlaceholder title="الصندوق والمصروفات والإيرادات" />}
-          />
-          <Route
-            path="debts"
-            element={<ModulePlaceholder title="الديون وكشوف الحساب" />}
-          />
-          <Route
-            path="inventory"
-            element={<ModulePlaceholder title="المخزون والتسويات" />}
-          />
-          <Route
-            path="reports"
-            element={<ModulePlaceholder title="التقارير" />}
-          />
-          <Route
-            path="settings"
-            element={<ModulePlaceholder title="إعدادات المتجر" />}
-          />
-          <Route
-            path="backups"
-            element={<ModulePlaceholder title="النسخ الاحتياطي والاستعادة" />}
-          />
+        <Route path="/login" element={<LoginPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppLayout />}>
+            <Route index element={<DashboardHome />} />
+            <Route
+              path="sales"
+              element={<ModulePlaceholder title="وحدة المبيعات" />}
+            />
+            <Route
+              path="purchases"
+              element={<ModulePlaceholder title="وحدة المشتريات" />}
+            />
+            <Route
+              path="products"
+              element={<ModulePlaceholder title="المنتجات والتصنيفات" />}
+            />
+            <Route
+              path="parties"
+              element={<ModulePlaceholder title="العملاء والموردون (جدول موحد)" />}
+            />
+            <Route
+              path="cashbox"
+              element={<ModulePlaceholder title="الصندوق والمصروفات والإيرادات" />}
+            />
+            <Route
+              path="debts"
+              element={<ModulePlaceholder title="الديون وكشوف الحساب" />}
+            />
+            <Route
+              path="inventory"
+              element={<ModulePlaceholder title="المخزون والتسويات" />}
+            />
+            <Route
+              path="reports"
+              element={<ModulePlaceholder title="التقارير" />}
+            />
+            <Route
+              path="settings"
+              element={<ModulePlaceholder title="إعدادات المتجر" />}
+            />
+            <Route
+              path="backups"
+              element={<ModulePlaceholder title="النسخ الاحتياطي والاستعادة" />}
+            />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>
