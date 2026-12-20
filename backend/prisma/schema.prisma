@@ -1,0 +1,12 @@
+// Foundation Phase placeholder for Prisma schema.
+// Models will be added progressively according to docs/DATABASE_SCHEMA.md
+// after open decisions in docs/OPEN_DECISIONS.md are approved.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
