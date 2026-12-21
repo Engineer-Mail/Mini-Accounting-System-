@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { Response } from 'express';
 import { DomainError, ErrorCode } from '../../domain/errors/domain.error.js';
 import type { RequestWithId } from '../interceptors/request-id.interceptor.js';
@@ -64,6 +65,36 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           code,
           message,
           details,
+          requestId,
+        },
+      });
+      return;
+    }
+
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      let status = HttpStatus.BAD_REQUEST;
+      let code: string = ErrorCode.VALIDATION_ERROR;
+      let message = 'خطأ في معالجة البيانات';
+
+      if (exception.code === 'P2002') {
+        status = HttpStatus.CONFLICT;
+        code = ErrorCode.DUPLICATE_RESOURCE;
+        message = 'يوجد سجل مطابق بالفعل (قيمة مكررة)';
+      } else if (exception.code === 'P2003') {
+        status = HttpStatus.CONFLICT;
+        code = ErrorCode.RESOURCE_IN_USE;
+        message = 'لا يمكن إتمام العملية لارتباط السجل ببيانات أخرى';
+      } else if (exception.code === 'P2025') {
+        status = HttpStatus.NOT_FOUND;
+        code = ErrorCode.RESOURCE_NOT_FOUND;
+        message = 'لم يتم العثور على السجل المطلوب';
+      }
+
+      response.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
           requestId,
         },
       });

@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client';
+
 export const AUDIT_WRITER = Symbol('AUDIT_WRITER');
 
 export interface AuditEvent {
@@ -12,5 +14,5 @@ export interface AuditEvent {
 }
 
 export interface AuditWriter {
-  write(event: AuditEvent): Promise<void>;
+  write(event: AuditEvent, tx?: Prisma.TransactionClient): Promise<void>;
 }

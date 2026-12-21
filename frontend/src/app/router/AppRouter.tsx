@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
+import { RequirePermission } from '../../features/auth/components/RequirePermission';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
 import { apiClient } from '../../services/api/api-client';
 import type { ApiSuccess, HealthResponse } from '../../types/api.types';
@@ -68,46 +69,124 @@ export function AppRouter() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardHome />} />
+
+            <Route element={<RequirePermission permission="sales.invoice.view" />}>
+              <Route
+                path="sales"
+                element={<ModulePlaceholder title="وحدة المبيعات" />}
+              />
+            </Route>
+
+            <Route element={<RequirePermission permission="purchases.invoice.view" />}>
+              <Route
+                path="purchases"
+                element={<ModulePlaceholder title="وحدة المشتريات" />}
+              />
+            </Route>
+
             <Route
-              path="sales"
-              element={<ModulePlaceholder title="وحدة المبيعات" />}
-            />
+              element={
+                <RequirePermission anyOf={['products.view', 'categories.view']} />
+              }
+            >
+              <Route
+                path="products"
+                element={<ModulePlaceholder title="المنتجات والتصنيفات" />}
+              />
+            </Route>
+
+            <Route element={<RequirePermission permission="parties.view" />}>
+              <Route
+                path="parties"
+                element={<ModulePlaceholder title="العملاء والموردون (جدول موحد)" />}
+              />
+            </Route>
+
             <Route
-              path="purchases"
-              element={<ModulePlaceholder title="وحدة المشتريات" />}
-            />
+              element={
+                <RequirePermission
+                  anyOf={[
+                    'cashbox.view',
+                    'cashbox.statement',
+                    'expenses.view',
+                    'other_income.view',
+                  ]}
+                />
+              }
+            >
+              <Route
+                path="cashbox"
+                element={<ModulePlaceholder title="الصندوق والمصروفات والإيرادات" />}
+              />
+            </Route>
+
             <Route
-              path="products"
-              element={<ModulePlaceholder title="المنتجات والتصنيفات" />}
-            />
+              element={
+                <RequirePermission anyOf={['debts.view', 'parties.statement']} />
+              }
+            >
+              <Route
+                path="debts"
+                element={<ModulePlaceholder title="الديون وكشوف الحساب" />}
+              />
+            </Route>
+
             <Route
-              path="parties"
-              element={<ModulePlaceholder title="العملاء والموردون (جدول موحد)" />}
-            />
+              element={
+                <RequirePermission anyOf={['inventory.view', 'inventory.low_stock']} />
+              }
+            >
+              <Route
+                path="inventory"
+                element={<ModulePlaceholder title="المخزون والتسويات" />}
+              />
+            </Route>
+
+            <Route element={<RequirePermission permission="reports.view" />}>
+              <Route
+                path="reports"
+                element={<ModulePlaceholder title="التقارير" />}
+              />
+            </Route>
+
+            <Route element={<RequirePermission permission="users.view" />}>
+              <Route
+                path="users"
+                element={<ModulePlaceholder title="إدارة المستخدمين" />}
+              />
+            </Route>
+
+            <Route element={<RequirePermission permission="roles.view" />}>
+              <Route
+                path="roles"
+                element={<ModulePlaceholder title="الأدوار والصلاحيات" />}
+              />
+            </Route>
+
+            <Route element={<RequirePermission permission="audit.view" />}>
+              <Route
+                path="audit-logs"
+                element={<ModulePlaceholder title="سجل التدقيق" />}
+              />
+            </Route>
+
+            <Route element={<RequirePermission permission="settings.view" />}>
+              <Route
+                path="settings"
+                element={<ModulePlaceholder title="إعدادات المتجر" />}
+              />
+            </Route>
+
             <Route
-              path="cashbox"
-              element={<ModulePlaceholder title="الصندوق والمصروفات والإيرادات" />}
-            />
-            <Route
-              path="debts"
-              element={<ModulePlaceholder title="الديون وكشوف الحساب" />}
-            />
-            <Route
-              path="inventory"
-              element={<ModulePlaceholder title="المخزون والتسويات" />}
-            />
-            <Route
-              path="reports"
-              element={<ModulePlaceholder title="التقارير" />}
-            />
-            <Route
-              path="settings"
-              element={<ModulePlaceholder title="إعدادات المتجر" />}
-            />
-            <Route
-              path="backups"
-              element={<ModulePlaceholder title="النسخ الاحتياطي والاستعادة" />}
-            />
+              element={
+                <RequirePermission anyOf={['backup.create', 'backup.restore']} />
+              }
+            >
+              <Route
+                path="backups"
+                element={<ModulePlaceholder title="النسخ الاحتياطي والاستعادة" />}
+              />
+            </Route>
           </Route>
         </Route>
       </Routes>
