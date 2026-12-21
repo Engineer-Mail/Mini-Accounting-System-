@@ -10,8 +10,9 @@ import type {
 export class PrismaAuditWriter implements AuditWriter {
   constructor(private readonly prisma: PrismaService) {}
 
-  async write(event: AuditEvent): Promise<void> {
-    await this.prisma.auditLog.create({
+  async write(event: AuditEvent, tx?: Prisma.TransactionClient): Promise<void> {
+    const client = tx ?? this.prisma;
+    await client.auditLog.create({
       data: {
         actorUserId: event.actorUserId,
         action: event.action,

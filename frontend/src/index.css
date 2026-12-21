@@ -17,3 +17,13 @@ body {
 #root {
   min-height: 100vh;
 }
+
+@media print {
+  body {
+    background-color: #ffffff;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

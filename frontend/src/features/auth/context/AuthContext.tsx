@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -33,6 +34,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Shared promise prevents parallel 401s from rotating the same refresh token twice.
+  const refreshPromiseRef = useRef<Promise<string> | null>(null);
 
   useEffect(() => {
     const reqId = apiClient.interceptors.request.use((config) => {
@@ -65,13 +68,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const stored = loadStoredTokens();
           if (stored?.refreshToken) {
             try {
-              const refreshed = await refreshRequest(stored.refreshToken);
-              saveStoredTokens({
-                accessToken: refreshed.accessToken,
-                refreshToken: refreshed.refreshToken,
-              });
-              setUser(refreshed.user);
-              original.headers.Authorization = `Bearer ${refreshed.accessToken}`;
+              if (!refreshPromiseRef.current) {
+                refreshPromiseRef.current = refreshRequest(stored.refreshToken)
+                  .then((refreshed) => {
+                    saveStoredTokens({
+                      accessToken: refreshed.accessToken,
+                      refreshToken: refreshed.refreshToken,
+                    });
+                    setUser(refreshed.user);
+                    return refreshed.accessToken;
+                  })
+                  .finally(() => {
+                    refreshPromiseRef.current = null;
+                  });
+              }
+
+              const newAccessToken = await refreshPromiseRef.current;
+              original.headers.Authorization = `Bearer ${newAccessToken}`;
               return apiClient(original);
             } catch {
               clearStoredTokens();
