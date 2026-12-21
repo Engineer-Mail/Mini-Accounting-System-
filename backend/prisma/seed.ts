@@ -70,6 +70,8 @@ const ROLE_DEFINITIONS: Array<{
       PermissionCode.OTHER_INCOME_CREATE,
       PermissionCode.DEBTS_VIEW,
       PermissionCode.PARTIES_VIEW,
+      PermissionCode.SALES_VIEW,
+      PermissionCode.PURCHASES_VIEW,
     ],
   },
   {
@@ -180,7 +182,53 @@ async function main() {
     });
   }
 
-  console.log('Identity seed complete.');
+  console.log('Seeding store settings, units, and default cashbox...');
+  const existingSettings = await prisma.storeSettings.findFirst();
+  if (!existingSettings) {
+    await prisma.storeSettings.create({
+      data: {
+        storeName: 'متجر المحاسبة المصغر',
+        currencyCode: 'YER',
+        currencyName: 'ريال يمني',
+        defaultReorderLevel: '5.000',
+        allowWalkInSales: true,
+        updatedBy: adminUser.id,
+      },
+    });
+  }
+
+  const defaultUnits = [
+    { name: 'قطعة', symbol: 'قطعة', allowDecimals: false },
+    { name: 'كيلو', symbol: 'كجم', allowDecimals: true },
+    { name: 'كرتون', symbol: 'كرتون', allowDecimals: false },
+    { name: 'علبة', symbol: 'علبة', allowDecimals: false },
+    { name: 'متر', symbol: 'م', allowDecimals: true },
+    { name: 'لتر', symbol: 'ل', allowDecimals: true },
+  ];
+  for (const unit of defaultUnits) {
+    await prisma.unit.upsert({
+      where: { name: unit.name },
+      update: {},
+      create: { ...unit, createdBy: adminUser.id },
+    });
+  }
+
+  const existingCashbox = await prisma.cashbox.findFirst({
+    where: { isActive: true },
+  });
+  if (!existingCashbox) {
+    await prisma.cashbox.create({
+      data: {
+        name: 'الصندوق الرئيسي',
+        openingBalance: '0.00',
+        currentBalance: '0.00',
+        isActive: true,
+        createdBy: adminUser.id,
+      },
+    });
+  }
+
+  console.log('Seed complete.');
 }
 
 main()

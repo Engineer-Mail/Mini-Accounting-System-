@@ -3,6 +3,14 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
 import { RequirePermission } from '../../features/auth/components/RequirePermission';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
+import { PurchaseInvoiceDetailPage } from '../../features/purchases/pages/PurchaseInvoiceDetailPage';
+import { PurchaseInvoiceFormPage } from '../../features/purchases/pages/PurchaseInvoiceFormPage';
+import { PurchaseInvoicePrintPage } from '../../features/purchases/pages/PurchaseInvoicePrintPage';
+import { PurchasesListPage } from '../../features/purchases/pages/PurchasesListPage';
+import { SalesInvoiceDetailPage } from '../../features/sales/pages/SalesInvoiceDetailPage';
+import { SalesInvoiceFormPage } from '../../features/sales/pages/SalesInvoiceFormPage';
+import { SalesInvoicePrintPage } from '../../features/sales/pages/SalesInvoicePrintPage';
+import { SalesListPage } from '../../features/sales/pages/SalesListPage';
 import { apiClient } from '../../services/api/api-client';
 import type { ApiSuccess, HealthResponse } from '../../types/api.types';
 import { AppLayout } from '../layouts/AppLayout';
@@ -71,17 +79,31 @@ export function AppRouter() {
             <Route index element={<DashboardHome />} />
 
             <Route element={<RequirePermission permission="sales.invoice.view" />}>
-              <Route
-                path="sales"
-                element={<ModulePlaceholder title="وحدة المبيعات" />}
-              />
+              <Route path="sales" element={<SalesListPage />} />
+              <Route path="sales/:id" element={<SalesInvoiceDetailPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="sales.invoice.create" />}>
+              <Route path="sales/new" element={<SalesInvoiceFormPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="sales.invoice.edit_draft" />}>
+              <Route path="sales/:id/edit" element={<SalesInvoiceFormPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="sales.invoice.print" />}>
+              <Route path="sales/:id/print" element={<SalesInvoicePrintPage />} />
             </Route>
 
             <Route element={<RequirePermission permission="purchases.invoice.view" />}>
-              <Route
-                path="purchases"
-                element={<ModulePlaceholder title="وحدة المشتريات" />}
-              />
+              <Route path="purchases" element={<PurchasesListPage />} />
+              <Route path="purchases/:id" element={<PurchaseInvoiceDetailPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="purchases.invoice.create" />}>
+              <Route path="purchases/new" element={<PurchaseInvoiceFormPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="purchases.invoice.edit_draft" />}>
+              <Route path="purchases/:id/edit" element={<PurchaseInvoiceFormPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="purchases.invoice.print" />}>
+              <Route path="purchases/:id/print" element={<PurchaseInvoicePrintPage />} />
             </Route>
 
             <Route
