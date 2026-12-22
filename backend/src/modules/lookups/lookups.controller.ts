@@ -152,24 +152,4 @@ export class LookupsController {
         }
       : null;
   }
-
-  @Get('settings/store')
-  @RequirePermissions(PermissionCode.SETTINGS_VIEW)
-  @ApiOperation({ summary: 'Get store settings for invoices and print headers' })
-  async getStoreSettings() {
-    const settings = await this.prisma.storeSettings.findFirst();
-    return settings
-      ? {
-          id: settings.id,
-          storeName: settings.storeName,
-          currencyCode: settings.currencyCode,
-          currencyName: settings.currencyName,
-          defaultReorderLevel: settings.defaultReorderLevel.toFixed(3),
-          allowWalkInSales: settings.allowWalkInSales,
-          storePhone: settings.storePhone,
-          storeAddress: settings.storeAddress,
-          invoiceFooterNote: settings.invoiceFooterNote,
-        }
-      : null;
-  }
 }

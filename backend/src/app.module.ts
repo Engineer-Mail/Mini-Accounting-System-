@@ -4,14 +4,18 @@ import { APP_GUARD } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { BackupsModule } from './modules/backups/backups.module.js';
 import { CashboxModule } from './modules/cashbox/cashbox.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { DebtsModule } from './modules/debts/debts.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { LookupsModule } from './modules/lookups/lookups.module.js';
 import { PurchasesModule } from './modules/purchases/purchases.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 import { SalesModule } from './modules/sales/sales.module.js';
+import { SettingsModule } from './modules/settings/settings.module.js';
 import { JwtAuthGuard } from './modules/identity/presentation/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from './modules/identity/presentation/guards/permissions.guard.js';
 import { DatabaseModule } from './shared/infrastructure/database/database.module.js';
@@ -38,6 +42,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     LookupsModule,
     SalesModule,
     PurchasesModule,
+    SettingsModule,
+    ReportsModule,
+    DashboardModule,
+    BackupsModule,
   ],
   controllers: [AppController],
   providers: [
