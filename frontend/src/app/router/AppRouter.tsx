@@ -3,6 +3,8 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
 import { RequirePermission } from '../../features/auth/components/RequirePermission';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
+import { CashboxPage } from '../../features/cashbox/pages/CashboxPage';
+import { DebtsPage } from '../../features/debts/pages/DebtsPage';
 import { PurchaseInvoiceDetailPage } from '../../features/purchases/pages/PurchaseInvoiceDetailPage';
 import { PurchaseInvoiceFormPage } from '../../features/purchases/pages/PurchaseInvoiceFormPage';
 import { PurchaseInvoicePrintPage } from '../../features/purchases/pages/PurchaseInvoicePrintPage';
@@ -136,10 +138,7 @@ export function AppRouter() {
                 />
               }
             >
-              <Route
-                path="cashbox"
-                element={<ModulePlaceholder title="الصندوق والمصروفات والإيرادات" />}
-              />
+              <Route path="cashbox" element={<CashboxPage />} />
             </Route>
 
             <Route
@@ -147,10 +146,7 @@ export function AppRouter() {
                 <RequirePermission anyOf={['debts.view', 'parties.statement']} />
               }
             >
-              <Route
-                path="debts"
-                element={<ModulePlaceholder title="الديون وكشوف الحساب" />}
-              />
+              <Route path="debts" element={<DebtsPage />} />
             </Route>
 
             <Route

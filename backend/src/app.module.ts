@@ -6,10 +6,12 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { CashboxModule } from './modules/cashbox/cashbox.module.js';
 import { DebtsModule } from './modules/debts/debts.module.js';
+import { ExpensesModule } from './modules/expenses/expenses.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { LookupsModule } from './modules/lookups/lookups.module.js';
+import { OtherIncomeModule } from './modules/other-income/other-income.module.js';
 import { PurchasesModule } from './modules/purchases/purchases.module.js';
 import { SalesModule } from './modules/sales/sales.module.js';
 import { JwtAuthGuard } from './modules/identity/presentation/guards/jwt-auth.guard.js';
@@ -34,6 +36,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     HealthModule,
     InventoryModule,
     CashboxModule,
+    ExpensesModule,
+    OtherIncomeModule,
     DebtsModule,
     LookupsModule,
     SalesModule,

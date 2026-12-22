@@ -372,6 +372,8 @@ model Cashbox {
 
   transactions        CashboxTransaction[]
   paymentTransactions PaymentTransaction[]
+  expenses            Expense[]
+  otherIncomes        OtherIncome[]
 
   @@map("cashboxes")
 }
@@ -584,4 +586,91 @@ model PaymentAllocation {
   @@index([salesInvoiceId])
   @@index([purchaseInvoiceId])
   @@map("payment_allocations")
+}
+
+// ============================================================
+// Expenses & Other Income
+// ============================================================
+
+model ExpenseCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique @db.VarChar(150)
+  description String?  @db.VarChar(500)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id                 String         @id @default(uuid()) @db.Uuid
+  expenseNumber      String         @unique @map("expense_number") @db.VarChar(50)
+  expenseCategoryId  String         @map("expense_category_id") @db.Uuid
+  cashboxId          String         @map("cashbox_id") @db.Uuid
+  expenseDate        DateTime       @map("expense_date") @db.Timestamptz(6)
+  amount             Decimal        @db.Decimal(19, 2)
+  paymentMethod      String         @default("CASH") @map("payment_method") @db.VarChar(30)
+  description        String         @db.VarChar(500)
+  status             DocumentStatus @default(POSTED)
+  idempotencyKey     String?        @unique @map("idempotency_key") @db.VarChar(120)
+  cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy        String?        @map("cancelled_by") @db.Uuid
+  cancellationReason String?        @map("cancellation_reason") @db.VarChar(500)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy          String         @map("created_by") @db.Uuid
+
+  category ExpenseCategory @relation(fields: [expenseCategoryId], references: [id], onDelete: Restrict)
+  cashbox  Cashbox         @relation(fields: [cashboxId], references: [id], onDelete: Restrict)
+
+  @@index([expenseCategoryId])
+  @@index([cashboxId, expenseDate])
+  @@index([status, expenseDate])
+  @@map("expenses")
+}
+
+model IncomeCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique @db.VarChar(150)
+  description String?  @db.VarChar(500)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  otherIncomes OtherIncome[]
+
+  @@map("income_categories")
+}
+
+model OtherIncome {
+  id                 String         @id @default(uuid()) @db.Uuid
+  incomeNumber       String         @unique @map("income_number") @db.VarChar(50)
+  incomeCategoryId   String         @map("income_category_id") @db.Uuid
+  cashboxId          String         @map("cashbox_id") @db.Uuid
+  incomeDate         DateTime       @map("income_date") @db.Timestamptz(6)
+  amount             Decimal        @db.Decimal(19, 2)
+  source             String         @db.VarChar(200)
+  paymentMethod      String         @default("CASH") @map("payment_method") @db.VarChar(30)
+  description        String         @db.VarChar(500)
+  status             DocumentStatus @default(POSTED)
+  idempotencyKey     String?        @unique @map("idempotency_key") @db.VarChar(120)
+  cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy        String?        @map("cancelled_by") @db.Uuid
+  cancellationReason String?        @map("cancellation_reason") @db.VarChar(500)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy          String         @map("created_by") @db.Uuid
+
+  category IncomeCategory @relation(fields: [incomeCategoryId], references: [id], onDelete: Restrict)
+  cashbox  Cashbox        @relation(fields: [cashboxId], references: [id], onDelete: Restrict)
+
+  @@index([incomeCategoryId])
+  @@index([cashboxId, incomeDate])
+  @@index([status, incomeDate])
+  @@map("other_incomes")
 }

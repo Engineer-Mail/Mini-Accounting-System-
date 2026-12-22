@@ -228,6 +228,35 @@ async function main() {
     });
   }
 
+  console.log('Seeding default expense and income categories...');
+  const defaultExpenseCategories = [
+    { name: 'إيجار', description: 'إيجار المحل أو المستودع' },
+    { name: 'كهرباء ومياه', description: 'فواتير الخدمات والمرافق' },
+    { name: 'رواتب وأجور', description: 'رواتب الموظفين والعمالة' },
+    { name: 'نقل ومواصلات', description: 'مصاريف الشحن والتوصيل' },
+    { name: 'صيانة ومستلزمات', description: 'صيانة ومصروفات تشغيلية متنوعة' },
+  ];
+  for (const cat of defaultExpenseCategories) {
+    await prisma.expenseCategory.upsert({
+      where: { name: cat.name },
+      update: {},
+      create: { ...cat, createdBy: adminUser.id },
+    });
+  }
+
+  const defaultIncomeCategories = [
+    { name: 'إيرادات متنوعة', description: 'إيرادات غير ناتجة عن المبيعات' },
+    { name: 'عمولات مكتسبة', description: 'عمولات وخدمات إضافية' },
+    { name: 'تأجير أو عوائد أخرى', description: 'عوائد تشغيلية أخرى' },
+  ];
+  for (const cat of defaultIncomeCategories) {
+    await prisma.incomeCategory.upsert({
+      where: { name: cat.name },
+      update: {},
+      create: { ...cat, createdBy: adminUser.id },
+    });
+  }
+
   console.log('Seed complete.');
 }
 
