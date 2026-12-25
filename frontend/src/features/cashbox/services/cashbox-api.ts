@@ -156,6 +156,29 @@ export const cashboxApi = {
     );
     return res.data.data;
   },
+  postOpeningBalance: async (
+    id: string,
+    payload: { amount: string; openingDate?: string; description?: string },
+  ) => {
+    const res = await apiClient.post<
+      ApiSuccess<{ transactionId: string; balanceAfter: string }>
+    >(`/cashboxes/${id}/opening-balance`, payload);
+    return res.data.data;
+  },
+  postAdjustment: async (
+    id: string,
+    payload: {
+      direction: 'IN' | 'OUT';
+      amount: string;
+      reason: string;
+      transactionDate?: string;
+    },
+  ) => {
+    const res = await apiClient.post<
+      ApiSuccess<{ transactionId: string; balanceAfter: string }>
+    >(`/cashboxes/${id}/adjustments`, payload);
+    return res.data.data;
+  },
 
   // Expense categories & expenses
   listExpenseCategories: async (activeOnly = false) => {

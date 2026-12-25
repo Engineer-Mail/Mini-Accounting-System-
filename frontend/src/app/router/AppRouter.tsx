@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AuditLogsPage } from '../../features/audit/pages/AuditLogsPage';
 import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
 import { RequirePermission } from '../../features/auth/components/RequirePermission';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
@@ -13,6 +14,8 @@ import { LowStockPage } from '../../features/inventory/pages/LowStockPage';
 import { StockAdjustmentDetailPage } from '../../features/inventory/pages/StockAdjustmentDetailPage';
 import { StockAdjustmentFormPage } from '../../features/inventory/pages/StockAdjustmentFormPage';
 import { StockAdjustmentsListPage } from '../../features/inventory/pages/StockAdjustmentsListPage';
+import { PartiesPage } from '../../features/parties/pages/PartiesPage';
+import { ProductsPage } from '../../features/products/pages/ProductsPage';
 import { PurchaseInvoiceDetailPage } from '../../features/purchases/pages/PurchaseInvoiceDetailPage';
 import { PurchaseInvoiceFormPage } from '../../features/purchases/pages/PurchaseInvoiceFormPage';
 import { PurchaseInvoicePrintPage } from '../../features/purchases/pages/PurchaseInvoicePrintPage';
@@ -25,23 +28,14 @@ import { PartyBalancesReportPage } from '../../features/reports/pages/PartyBalan
 import { PurchasesReportPage } from '../../features/reports/pages/PurchasesReportPage';
 import { ReportsHomePage } from '../../features/reports/pages/ReportsHomePage';
 import { SalesReportPage } from '../../features/reports/pages/SalesReportPage';
+import { RolesPage } from '../../features/roles-permissions/pages/RolesPage';
 import { SalesInvoiceDetailPage } from '../../features/sales/pages/SalesInvoiceDetailPage';
 import { SalesInvoiceFormPage } from '../../features/sales/pages/SalesInvoiceFormPage';
 import { SalesInvoicePrintPage } from '../../features/sales/pages/SalesInvoicePrintPage';
 import { SalesListPage } from '../../features/sales/pages/SalesListPage';
 import { SettingsPage } from '../../features/settings/pages/SettingsPage';
+import { UsersPage } from '../../features/users/pages/UsersPage';
 import { AppLayout } from '../layouts/AppLayout';
-
-function ModulePlaceholder({ title }: { title: string }) {
-  return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-      <h2 className="text-lg font-semibold text-slate-800">{title}</h2>
-      <p className="mt-2 text-sm text-slate-500">
-        سيتم تنفيذ هذه الوحدة في المراحل القادمة وفق خطة التنفيذ المعتمدة.
-      </p>
-    </div>
-  );
-}
 
 export function AppRouter() {
   return (
@@ -87,17 +81,11 @@ export function AppRouter() {
                 <RequirePermission anyOf={['products.view', 'categories.view']} />
               }
             >
-              <Route
-                path="products"
-                element={<ModulePlaceholder title="المنتجات والتصنيفات" />}
-              />
+              <Route path="products" element={<ProductsPage />} />
             </Route>
 
             <Route element={<RequirePermission permission="parties.view" />}>
-              <Route
-                path="parties"
-                element={<ModulePlaceholder title="العملاء والموردون (جدول موحد)" />}
-              />
+              <Route path="parties" element={<PartiesPage />} />
             </Route>
 
             <Route
@@ -183,24 +171,15 @@ export function AppRouter() {
             </Route>
 
             <Route element={<RequirePermission permission="users.view" />}>
-              <Route
-                path="users"
-                element={<ModulePlaceholder title="إدارة المستخدمين" />}
-              />
+              <Route path="users" element={<UsersPage />} />
             </Route>
 
             <Route element={<RequirePermission permission="roles.view" />}>
-              <Route
-                path="roles"
-                element={<ModulePlaceholder title="الأدوار والصلاحيات" />}
-              />
+              <Route path="roles" element={<RolesPage />} />
             </Route>
 
             <Route element={<RequirePermission permission="audit.view" />}>
-              <Route
-                path="audit-logs"
-                element={<ModulePlaceholder title="سجل التدقيق" />}
-              />
+              <Route path="audit-logs" element={<AuditLogsPage />} />
             </Route>
 
             {/* Settings Module */}

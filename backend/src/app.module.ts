@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuditModule } from './modules/audit/audit.module.js';
 import { BackupsModule } from './modules/backups/backups.module.js';
 import { CashboxModule } from './modules/cashbox/cashbox.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
@@ -13,6 +14,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { LookupsModule } from './modules/lookups/lookups.module.js';
+import { MasterDataModule } from './modules/master-data/master-data.module.js';
 import { OtherIncomeModule } from './modules/other-income/other-income.module.js';
 import { PurchasesModule } from './modules/purchases/purchases.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
@@ -44,6 +46,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     OtherIncomeModule,
     DebtsModule,
     LookupsModule,
+    MasterDataModule,
+    AuditModule,
     SalesModule,
     PurchasesModule,
     SettingsModule,

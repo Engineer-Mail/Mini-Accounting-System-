@@ -1,96 +1,55 @@
-# Mini Accounting System
+# Mini Accounting System — نظام المحاسبة المصغر
 
-An Arabic, RTL, single-store **Mini Accounting System** built with a Modular Monolith + Clean Architecture backend and a feature-based React frontend.
+An Arabic, RTL, single-store **Mini Accounting System** (`YER`, cash-only, unified `parties`) built with a **Modular Monolith + Clean Architecture** NestJS backend and a feature-based React + TypeScript frontend.
+
+## Implemented Modules (Release 1 Complete)
+
+- **Identity & Access:** JWT Access/Refresh rotation (Argon2id), Users CRUD, Roles & Permissions matrix (56 permissions, 6 baseline roles, deny-by-default server-side guards).
+- **Store Settings & Invoice Numbering:** Store profile (`YER`), default reorder level, walk-in sales toggle, monotonic sequences (`S-YYYY-000001`, `P-YYYY-000001`, etc.).
+- **Master Data:** Categories, Units (`allowDecimals`), Products (live stock + optional `OPENING_STOCK`), Unified Parties (`CUSTOMER` / `SUPPLIER` / `BOTH`) with documented opening balances (`AL-028`).
+- **Inventory:** Stock overview, low-stock alerts (`qty <= reorderLevel`), full movement ledger, reconciliation check, draft/post/reverse stock adjustments, moving weighted-average valuation.
+- **Cashbox, Expenses & Other Income:** Single cashbox (opening balance + adjustments + running statement), expense/income categories, atomic create & reversal with non-negative balance guard.
+- **Debts & Statements:** Customer receivables, supplier payables, unified party running-balance statements, payment transaction history.
+- **Sales & Purchases:** Draft CRUD, server-side `decimal.js` half-up calculations, invoice-level discounts (`FIXED`/`PERCENT`), atomic posting with row-level locks (`FOR UPDATE`), partial/full cash collections & supplier payments, overpayment protection, safe reversals, Arabic print views.
+- **Dashboard & Reports:** Reconciled KPIs, daily trend chart, 8 reports (sales, purchases, expenses/incomes, customer balances, supplier balances, cashbox, inventory, low stock) with print views.
+- **Audit Logs:** Append-only audit trail API (`GET /api/v1/audit-logs`) and Arabic diff viewer (`/audit-logs`).
+- **Backups & Restore:** Local PostgreSQL `pg_dump` / `pg_restore` backups with checksum, validation, safety rollback backup, and explicit confirmation modal.
 
 ## Technology Stack
 
-- **Frontend:** React + TypeScript + Vite
-- **Backend:** NestJS + TypeScript (Clean Architecture)
-- **Database:** PostgreSQL
-- **ORM:** Prisma
-- **API Style:** REST JSON, versioned under `/api/v1`
+- **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query + React Router + Axios
+- **Backend:** NestJS 12 + TypeScript (Clean Architecture) + `decimal.js` + Swagger (`/api/docs`)
+- **Database:** PostgreSQL + Prisma 6 (4 applied migrations with SQL `CHECK` constraints and partial unique idempotency indexes)
 
-## Project Structure
+## Quick Start
 
-```text
-Mini-Accounting-System-/
-├── frontend/          # React + TypeScript application (feature-based structure)
-├── backend/           # NestJS + TypeScript API (Clean Architecture)
-├── docs/              # Requirements, architecture, database schema, API contracts
-│   ├── requirements/
-│   ├── diagrams/
-│   ├── database/
-│   └── api/
-├── README.md
-└── .gitignore
-```
+1. **Copy environment files** and configure your PostgreSQL credentials & JWT secrets:
+   - `backend/.env.example` → `backend/.env`
+   - `frontend/.env.example` → `frontend/.env`
+2. **Backend setup & run:**
+   ```bash
+   cd backend
+   npm install
+   npx prisma migrate deploy
+   npx prisma generate
+   npx tsx prisma/seed.ts
+   npm run start:dev
+   ```
+   - API: `http://localhost:3000/api/v1` · Swagger: `http://localhost:3000/api/docs`
+   - Default seeded admin: `admin` / `Admin@12345` *(change immediately after first login)*
+3. **Frontend setup & run:**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   - UI: `http://localhost:5173`
 
-## Architecture Summary
-
-```text
-Frontend (React + TypeScript)
-        │  HTTP / REST (/api/v1)
-        ▼
-Backend (NestJS + TypeScript)
-  Presentation → Application → Domain ← Infrastructure
-        │  Prisma ORM
-        ▼
-PostgreSQL Database
-```
-
-- **Domain:** Pure business entities, value objects, errors, and rules (no NestJS/Prisma/HTTP imports).
-- **Application:** Use cases (commands/queries), DTOs, and repository/service ports.
-- **Infrastructure:** Prisma database access, repository adapters, storage, and configuration.
-- **Presentation:** Controllers, request DTOs, guards, decorators, filters, and pipes.
-
-> The frontend must never connect directly to PostgreSQL; all operations go through the backend REST API.
-
-## Prerequisites
-
-- Node.js (LTS recommended)
-- npm
-- PostgreSQL (for later database integration phases)
-
-## Setup & Run
-
-### 1. Environment Variables
-
-Copy the example files and fill in your local values (never commit `.env`):
-
-```bash
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
-```
-
-### 2. Run Backend
-
-```bash
-cd backend
-npm install
-npm run start:dev
-```
-
-The backend runs on `http://localhost:3000` with global prefix `/api/v1`.
-
-### 3. Run Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The frontend runs on `http://localhost:5173`.
-
-*(Run each application in a separate terminal.)*
+> **PowerShell tip:** If `npm.ps1` is blocked by execution policy on Windows, use `npm.cmd` and `.\node_modules\.bin\prisma.cmd`.
 
 ## Key Documentation
 
-See [`docs/`](./docs) for the authoritative project specifications:
-
-- `docs/PRD-AR.md` — Product Requirements Document
-- `docs/ARCHITECTURE_NODEJS_NESTJS_CLEAN_ARCHITECTURE.md` — Technical Architecture Blueprint
-- `docs/DATABASE_SCHEMA.md` — Logical Database Schema
-- `docs/API_CONTRACTS.md` — REST API Contracts
-- `docs/ACCOUNTING_LOGIC.md` — Accounting & Balance Rules
-- `docs/OPEN_DECISIONS.md` — Open Decisions Pending Approval
+- [`docs/DEPLOYMENT_GUIDE_AR.md`](./docs/DEPLOYMENT_GUIDE_AR.md) — Arabic local/LAN deployment & backup guide
+- [`docs/ACCOUNTING_LOGIC.md`](./docs/ACCOUNTING_LOGIC.md) — Final Release 1 business rules & `AL-001`–`AL-028` acceptance tests
+- [`docs/API_CONTRACTS.md`](./docs/API_CONTRACTS.md) — REST API contracts
+- [`docs/ADR/`](./docs/ADR) — Architecture Decision Records (`001`–`004`)

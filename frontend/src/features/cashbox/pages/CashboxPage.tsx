@@ -29,6 +29,7 @@ export function CashboxPage() {
   const qc = useQueryClient();
 
   const canViewCashbox = hasPermission('cashbox.view');
+  const canAdjustCashbox = hasPermission('cashbox.adjust');
   const canViewStatement = hasPermission('cashbox.statement');
   const canViewExpenses = hasPermission('expenses.view');
   const canCreateExpense = hasPermission('expenses.create');
@@ -80,6 +81,17 @@ export function CashboxPage() {
     label: string;
   } | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+
+  // Opening balance & adjustment modals
+  const [showOpeningModal, setShowOpeningModal] = useState(false);
+  const [openingAmount, setOpeningAmount] = useState('');
+  const [openingDate, setOpeningDate] = useState(toDateInputValue());
+  const [openingDesc, setOpeningDesc] = useState('');
+
+  const [showAdjustModal, setShowAdjustModal] = useState(false);
+  const [adjustDir, setAdjustDir] = useState<'IN' | 'OUT'>('IN');
+  const [adjustAmount, setAdjustAmount] = useState('');
+  const [adjustReason, setAdjustReason] = useState('');
 
   // Queries
   const cashboxesQuery = useQuery({
@@ -240,6 +252,50 @@ export function CashboxPage() {
     },
   });
 
+  const openingMutation = useMutation({
+    mutationFn: () =>
+      cashboxApi.postOpeningBalance(activeCashboxId, {
+        amount: openingAmount,
+        openingDate: `${openingDate}T12:00:00Z`,
+        description: openingDesc.trim() || undefined,
+      }),
+    onSuccess: () => {
+      setMessage({
+        type: 'success',
+        text: 'تم تسجيل الرصيد الافتتاحي للصندوق بنجاح',
+      });
+      setShowOpeningModal(false);
+      setOpeningAmount('');
+      setOpeningDesc('');
+      invalidateFinancials();
+    },
+    onError: (err) => {
+      setMessage({ type: 'error', text: parseApiError(err) });
+    },
+  });
+
+  const adjustMutation = useMutation({
+    mutationFn: () =>
+      cashboxApi.postAdjustment(activeCashboxId, {
+        direction: adjustDir,
+        amount: adjustAmount,
+        reason: adjustReason.trim(),
+      }),
+    onSuccess: () => {
+      setMessage({
+        type: 'success',
+        text: 'تم تسجيل تسوية الصندوق بنجاح',
+      });
+      setShowAdjustModal(false);
+      setAdjustAmount('');
+      setAdjustReason('');
+      invalidateFinancials();
+    },
+    onError: (err) => {
+      setMessage({ type: 'error', text: parseApiError(err) });
+    },
+  });
+
   const currency = balanceQuery.data?.currencyCode ?? 'YER';
 
   return (
@@ -257,6 +313,26 @@ export function CashboxPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canAdjustCashbox && activeCashboxId && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowOpeningModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Wallet className="h-4 w-4" />
+                <span>رصيد افتتاحي</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAdjustModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              >
+                <Plus className="h-4 w-4" />
+                <span>تسوية صندوق</span>
+              </button>
+            </>
+          )}
           {canCreateExpense && (
             <button
               type="button"
@@ -946,6 +1022,129 @@ export function CashboxPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Opening Balance Modal */}
+      {showOpeningModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl space-y-3">
+            <h3 className="text-base font-bold text-slate-900">
+              تسجيل الرصيد الافتتاحي للصندوق
+            </h3>
+            <p className="text-xs text-slate-500">
+              يُسجل مرة واحدة فقط عند بدء تشغيل النظام.
+            </p>
+            <div>
+              <label className="block text-xs text-slate-600">المبلغ ({currency})</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={openingAmount}
+                onChange={(e) => setOpeningAmount(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-600">التاريخ</label>
+              <input
+                type="date"
+                value={openingDate}
+                onChange={(e) => setOpeningDate(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-600">ملاحظة</label>
+              <input
+                type="text"
+                value={openingDesc}
+                onChange={(e) => setOpeningDesc(e.target.value)}
+                placeholder="الرصيد النقدي الافتتاحي"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowOpeningModal(false)}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={!openingAmount || openingMutation.isPending}
+                onClick={() => openingMutation.mutate()}
+                className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                اعتماد الرصيد
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cashbox Adjustment Modal */}
+      {showAdjustModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl space-y-3">
+            <h3 className="text-base font-bold text-slate-900">
+              تسوية الصندوق النقدي
+            </h3>
+            <div>
+              <label className="block text-xs text-slate-600">الاتجاه</label>
+              <select
+                value={adjustDir}
+                onChange={(e) => setAdjustDir(e.target.value as 'IN' | 'OUT')}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              >
+                <option value="IN">إيداع / زيادة (IN)</option>
+                <option value="OUT">سحب / نقص (OUT)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-slate-600">المبلغ ({currency})</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={adjustAmount}
+                onChange={(e) => setAdjustAmount(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-600">السبب (إلزامي)</label>
+              <textarea
+                rows={3}
+                value={adjustReason}
+                onChange={(e) => setAdjustReason(e.target.value)}
+                placeholder="مثال: تصحيح فرق الجرد النقدي"
+                className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowAdjustModal(false)}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={
+                  !adjustAmount || !adjustReason.trim() || adjustMutation.isPending
+                }
+                onClick={() => adjustMutation.mutate()}
+                className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                تنفيذ التسوية
+              </button>
+            </div>
           </div>
         </div>
       )}

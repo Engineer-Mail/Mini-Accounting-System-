@@ -36,8 +36,9 @@ export class PurchaseInvoicesController {
   @Get()
   @RequirePermissions(PermissionCode.PURCHASES_VIEW)
   @ApiOperation({ summary: 'List purchase invoices with filters and pagination' })
-  list(@Query() query: ListPurchaseInvoicesQueryDto) {
-    return this.purchasesService.list(query);
+  async list(@Query() query: ListPurchaseInvoicesQueryDto) {
+    const result = await this.purchasesService.list(query);
+    return { data: result.items, meta: result.meta };
   }
 
   @Get(':id')

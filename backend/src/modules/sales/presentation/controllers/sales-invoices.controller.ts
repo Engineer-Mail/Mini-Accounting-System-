@@ -36,8 +36,9 @@ export class SalesInvoicesController {
   @Get()
   @RequirePermissions(PermissionCode.SALES_VIEW)
   @ApiOperation({ summary: 'List sales invoices with filters and pagination' })
-  list(@Query() query: ListSalesInvoicesQueryDto) {
-    return this.salesService.list(query);
+  async list(@Query() query: ListSalesInvoicesQueryDto) {
+    const result = await this.salesService.list(query);
+    return { data: result.items, meta: result.meta };
   }
 
   @Get(':id')

@@ -1,12 +1,14 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -75,4 +77,44 @@ export class CashboxStatementQueryDto {
   @IsOptional()
   @IsDateString()
   to?: string;
+}
+
+export class PostCashboxOpeningBalanceDto {
+  @ApiProperty({ example: '50000.00' })
+  @IsNotEmpty()
+  @IsString()
+  amount!: string;
+
+  @ApiPropertyOptional({ example: '2026-12-25T09:00:00Z' })
+  @IsOptional()
+  @IsDateString()
+  openingDate?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
+}
+
+export class PostCashboxAdjustmentDto {
+  @ApiProperty({ enum: CASHBOX_DIRECTIONS })
+  @IsIn(CASHBOX_DIRECTIONS)
+  direction!: (typeof CASHBOX_DIRECTIONS)[number];
+
+  @ApiProperty({ example: '1000.00' })
+  @IsNotEmpty()
+  @IsString()
+  amount!: string;
+
+  @ApiProperty({ example: 'تسوية فرق جرد الصندوق' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+
+  @ApiPropertyOptional({ example: '2026-12-25T10:00:00Z' })
+  @IsOptional()
+  @IsDateString()
+  transactionDate?: string;
 }
