@@ -23,9 +23,10 @@ model User {
   createdBy    String?   @map("created_by") @db.Uuid
   updatedBy    String?   @map("updated_by") @db.Uuid
 
-  userRoles     UserRole[]
-  refreshTokens RefreshToken[]
-  auditLogs     AuditLog[]     @relation("AuditActor")
+  userRoles        UserRole[]
+  refreshTokens    RefreshToken[]
+  auditLogs        AuditLog[]        @relation("AuditActor")
+  backupOperations BackupOperation[]
 
   @@map("users")
 }
@@ -195,6 +196,23 @@ enum PartyLedgerEntryType {
   REVERSAL
 }
 
+enum StockAdjustmentDirection {
+  INCREASE
+  DECREASE
+}
+
+enum BackupOperationType {
+  CREATE
+  RESTORE
+}
+
+enum BackupOperationStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
 // ============================================================
 // Store Settings & Monotonic Sequences
 // ============================================================
@@ -275,12 +293,13 @@ model Product {
   createdBy     String?  @map("created_by") @db.Uuid
   updatedBy     String?  @map("updated_by") @db.Uuid
 
-  category           Category?             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  unit               Unit                  @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  inventoryBalance   InventoryBalance?
-  inventoryMovements InventoryMovement[]
-  salesItems         SalesInvoiceItem[]
-  purchaseItems      PurchaseInvoiceItem[]
+  category            Category?             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  unit                Unit                  @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  inventoryBalance    InventoryBalance?
+  inventoryMovements  InventoryMovement[]
+  stockAdjustmentItems StockAdjustmentItem[]
+  salesItems          SalesInvoiceItem[]
+  purchaseItems       PurchaseInvoiceItem[]
 
   @@index([categoryId])
   @@index([unitId])
@@ -345,11 +364,59 @@ model InventoryMovement {
   createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy    String                @map("created_by") @db.Uuid
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product             Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  stockAdjustmentItem StockAdjustmentItem?
 
   @@index([productId, movementDate])
   @@index([sourceType, sourceId])
   @@map("inventory_movements")
+}
+
+// ============================================================
+// Stock Adjustments (FR-051)
+// ============================================================
+
+model StockAdjustment {
+  id                 String         @id @default(uuid()) @db.Uuid
+  adjustmentNumber   String         @unique @map("adjustment_number") @db.VarChar(50)
+  adjustmentDate     DateTime       @map("adjustment_date") @db.Timestamptz(6)
+  reason             String         @db.VarChar(500)
+  status             DocumentStatus @default(DRAFT)
+  idempotencyKey     String?        @unique @map("idempotency_key") @db.VarChar(120)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy          String         @map("created_by") @db.Uuid
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy          String?        @map("updated_by") @db.Uuid
+  postedAt           DateTime?      @map("posted_at") @db.Timestamptz(6)
+  postedBy           String?        @map("posted_by") @db.Uuid
+  cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy        String?        @map("cancelled_by") @db.Uuid
+  cancellationReason String?        @map("cancellation_reason") @db.VarChar(500)
+
+  items StockAdjustmentItem[]
+
+  @@index([status, adjustmentDate])
+  @@map("stock_adjustments")
+}
+
+model StockAdjustmentItem {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  stockAdjustmentId   String                   @map("stock_adjustment_id") @db.Uuid
+  productId           String                   @map("product_id") @db.Uuid
+  direction           StockAdjustmentDirection
+  quantity            Decimal                  @db.Decimal(19, 3)
+  unitCost            Decimal?                 @map("unit_cost") @db.Decimal(19, 2)
+  quantityBefore      Decimal?                 @map("quantity_before") @db.Decimal(19, 3)
+  quantityAfter       Decimal?                 @map("quantity_after") @db.Decimal(19, 3)
+  inventoryMovementId String?                  @unique @map("inventory_movement_id") @db.Uuid
+
+  stockAdjustment   StockAdjustment    @relation(fields: [stockAdjustmentId], references: [id], onDelete: Cascade)
+  product           Product            @relation(fields: [productId], references: [id], onDelete: Restrict)
+  inventoryMovement InventoryMovement? @relation(fields: [inventoryMovementId], references: [id], onDelete: Restrict)
+
+  @@index([stockAdjustmentId])
+  @@index([productId])
+  @@map("stock_adjustment_items")
 }
 
 // ============================================================
@@ -586,6 +653,35 @@ model PaymentAllocation {
   @@index([salesInvoiceId])
   @@index([purchaseInvoiceId])
   @@map("payment_allocations")
+}
+
+// ============================================================
+// Backup & Restore Operations (FR-069–FR-071, NFR-05)
+// ============================================================
+
+model BackupOperation {
+  id              String                @id @default(uuid()) @db.Uuid
+  operationType   BackupOperationType   @map("operation_type")
+  status          BackupOperationStatus @default(PENDING)
+  fileName        String                @map("file_name") @db.VarChar(300)
+  filePath        String                @map("file_path") @db.VarChar(1000)
+  fileSizeBytes   BigInt?               @map("file_size_bytes")
+  checksumSha256  String?               @map("checksum_sha256") @db.VarChar(64)
+  appVersion      String?               @map("app_version") @db.VarChar(40)
+  schemaMigration String?               @map("schema_migration") @db.VarChar(120)
+  safetyBackupId  String?               @map("safety_backup_id") @db.Uuid
+  startedAt       DateTime              @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt     DateTime?             @map("completed_at") @db.Timestamptz(6)
+  initiatedBy     String                @map("initiated_by") @db.Uuid
+  errorCode       String?               @map("error_code") @db.VarChar(80)
+  errorMessage    String?               @map("error_message") @db.VarChar(1000)
+  metadata        Json?
+
+  initiator User @relation(fields: [initiatedBy], references: [id], onDelete: Restrict)
+
+  @@index([operationType, startedAt])
+  @@index([status])
+  @@map("backup_operations")
 }
 
 // ============================================================

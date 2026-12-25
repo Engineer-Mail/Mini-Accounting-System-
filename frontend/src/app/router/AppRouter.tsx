@@ -1,64 +1,36 @@
-import { useQuery } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
 import { RequirePermission } from '../../features/auth/components/RequirePermission';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
+import { BackupsPage } from '../../features/backups/pages/BackupsPage';
 import { CashboxPage } from '../../features/cashbox/pages/CashboxPage';
+import { DashboardPage } from '../../features/dashboard/pages/DashboardPage';
 import { DebtsPage } from '../../features/debts/pages/DebtsPage';
+import { InventoryMovementsPage } from '../../features/inventory/pages/InventoryMovementsPage';
+import { InventoryOverviewPage } from '../../features/inventory/pages/InventoryOverviewPage';
+import { InventoryReconciliationPage } from '../../features/inventory/pages/InventoryReconciliationPage';
+import { LowStockPage } from '../../features/inventory/pages/LowStockPage';
+import { StockAdjustmentDetailPage } from '../../features/inventory/pages/StockAdjustmentDetailPage';
+import { StockAdjustmentFormPage } from '../../features/inventory/pages/StockAdjustmentFormPage';
+import { StockAdjustmentsListPage } from '../../features/inventory/pages/StockAdjustmentsListPage';
 import { PurchaseInvoiceDetailPage } from '../../features/purchases/pages/PurchaseInvoiceDetailPage';
 import { PurchaseInvoiceFormPage } from '../../features/purchases/pages/PurchaseInvoiceFormPage';
 import { PurchaseInvoicePrintPage } from '../../features/purchases/pages/PurchaseInvoicePrintPage';
 import { PurchasesListPage } from '../../features/purchases/pages/PurchasesListPage';
+import { CashboxReportPage } from '../../features/reports/pages/CashboxReportPage';
+import { ExpensesIncomesReportPage } from '../../features/reports/pages/ExpensesIncomesReportPage';
+import { InventoryReportPage } from '../../features/reports/pages/InventoryReportPage';
+import { LowStockReportPage } from '../../features/reports/pages/LowStockReportPage';
+import { PartyBalancesReportPage } from '../../features/reports/pages/PartyBalancesReportPage';
+import { PurchasesReportPage } from '../../features/reports/pages/PurchasesReportPage';
+import { ReportsHomePage } from '../../features/reports/pages/ReportsHomePage';
+import { SalesReportPage } from '../../features/reports/pages/SalesReportPage';
 import { SalesInvoiceDetailPage } from '../../features/sales/pages/SalesInvoiceDetailPage';
 import { SalesInvoiceFormPage } from '../../features/sales/pages/SalesInvoiceFormPage';
 import { SalesInvoicePrintPage } from '../../features/sales/pages/SalesInvoicePrintPage';
 import { SalesListPage } from '../../features/sales/pages/SalesListPage';
-import { apiClient } from '../../services/api/api-client';
-import type { ApiSuccess, HealthResponse } from '../../types/api.types';
+import { SettingsPage } from '../../features/settings/pages/SettingsPage';
 import { AppLayout } from '../layouts/AppLayout';
-
-function DashboardHome() {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['health'],
-    queryFn: async () => {
-      const response = await apiClient.get<ApiSuccess<HealthResponse>>('/health');
-      return response.data;
-    },
-  });
-
-  return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900">
-          مرحباً بك في نظام المحاسبة المصغر
-        </h2>
-        <p className="mt-2 text-sm text-slate-600">
-          تم تهيئة هيكل المشروع الأساسي والاتصال بالخادم وفق قواعد المحاسبة
-          المعتمدة (عملة واحدة YER، نقداً فقط، جدول أطراف موحد).
-        </p>
-
-        <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-          <div className="font-semibold text-slate-800">حالة الخادم (API):</div>
-          {isLoading && (
-            <p className="mt-1 text-slate-500">جارٍ التحقق من الاتصال...</p>
-          )}
-          {isError && (
-            <p className="mt-1 text-amber-700">
-              تعذر الاتصال بالخادم حالياً — تأكد من تشغيل Backend على المنفذ
-              3000.
-            </p>
-          )}
-          {data && (
-            <p className="mt-1 text-emerald-700">
-              متصل بنجاح · الحالة: <strong>{data.data.status}</strong> · المعرّف:{' '}
-              <code className="text-xs">{data.meta.requestId}</code>
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function ModulePlaceholder({ title }: { title: string }) {
   return (
@@ -78,7 +50,9 @@ export function AppRouter() {
         <Route path="/login" element={<LoginPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
-            <Route index element={<DashboardHome />} />
+            <Route element={<RequirePermission permission="dashboard.view" />}>
+              <Route index element={<DashboardPage />} />
+            </Route>
 
             <Route element={<RequirePermission permission="sales.invoice.view" />}>
               <Route path="sales" element={<SalesListPage />} />
@@ -149,22 +123,63 @@ export function AppRouter() {
               <Route path="debts" element={<DebtsPage />} />
             </Route>
 
-            <Route
-              element={
-                <RequirePermission anyOf={['inventory.view', 'inventory.low_stock']} />
-              }
-            >
+            {/* Inventory Module */}
+            <Route element={<RequirePermission permission="inventory.view" />}>
+              <Route path="inventory" element={<InventoryOverviewPage />} />
+              <Route path="inventory/movements" element={<InventoryMovementsPage />} />
               <Route
-                path="inventory"
-                element={<ModulePlaceholder title="المخزون والتسويات" />}
+                path="inventory/products/:productId/movements"
+                element={<InventoryMovementsPage />}
+              />
+              <Route
+                path="inventory/adjustments"
+                element={<StockAdjustmentsListPage />}
+              />
+              <Route
+                path="inventory/adjustments/:id"
+                element={<StockAdjustmentDetailPage />}
+              />
+            </Route>
+            <Route element={<RequirePermission permission="inventory.low_stock" />}>
+              <Route path="inventory/low-stock" element={<LowStockPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="inventory.adjust" />}>
+              <Route
+                path="inventory/adjustments/new"
+                element={<StockAdjustmentFormPage />}
+              />
+              <Route
+                path="inventory/adjustments/:id/edit"
+                element={<StockAdjustmentFormPage />}
+              />
+            </Route>
+            <Route element={<RequirePermission permission="inventory.reconcile" />}>
+              <Route
+                path="inventory/reconciliation"
+                element={<InventoryReconciliationPage />}
               />
             </Route>
 
+            {/* Reports Module */}
             <Route element={<RequirePermission permission="reports.view" />}>
+              <Route path="reports" element={<ReportsHomePage />} />
+              <Route path="reports/sales" element={<SalesReportPage />} />
+              <Route path="reports/purchases" element={<PurchasesReportPage />} />
               <Route
-                path="reports"
-                element={<ModulePlaceholder title="التقارير" />}
+                path="reports/expenses-incomes"
+                element={<ExpensesIncomesReportPage />}
               />
+              <Route
+                path="reports/customer-balances"
+                element={<PartyBalancesReportPage kind="CUSTOMER" />}
+              />
+              <Route
+                path="reports/supplier-balances"
+                element={<PartyBalancesReportPage kind="SUPPLIER" />}
+              />
+              <Route path="reports/cashbox" element={<CashboxReportPage />} />
+              <Route path="reports/inventory" element={<InventoryReportPage />} />
+              <Route path="reports/low-stock" element={<LowStockReportPage />} />
             </Route>
 
             <Route element={<RequirePermission permission="users.view" />}>
@@ -188,22 +203,18 @@ export function AppRouter() {
               />
             </Route>
 
+            {/* Settings Module */}
             <Route element={<RequirePermission permission="settings.view" />}>
-              <Route
-                path="settings"
-                element={<ModulePlaceholder title="إعدادات المتجر" />}
-              />
+              <Route path="settings" element={<SettingsPage />} />
             </Route>
 
+            {/* Backups Module */}
             <Route
               element={
                 <RequirePermission anyOf={['backup.create', 'backup.restore']} />
               }
             >
-              <Route
-                path="backups"
-                element={<ModulePlaceholder title="النسخ الاحتياطي والاستعادة" />}
-              />
+              <Route path="backups" element={<BackupsPage />} />
             </Route>
           </Route>
         </Route>

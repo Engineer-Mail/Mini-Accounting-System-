@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   NestInterceptor,
+  StreamableFile,
 } from '@nestjs/common';
 import { map, Observable } from 'rxjs';
 import type { RequestWithId } from './request-id.interceptor.js';
@@ -30,6 +31,9 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       map((payload: unknown) => {
+        if (payload instanceof StreamableFile) {
+          return payload;
+        }
         if (payload === undefined || payload === null) {
           return { data: null, meta: { requestId } };
         }
