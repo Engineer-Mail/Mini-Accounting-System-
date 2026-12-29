@@ -1,0 +1,67 @@
+name: CD - Database Migrations (Neon)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/prisma/**'
+      - '.github/workflows/cd-migrate.yml'
+  workflow_dispatch:
+    inputs:
+      run_seed:
+        description: 'Also run prisma/seed.ts (idempotent)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: cd-migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Deploy Prisma Migrations to Neon
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check NEON_DIRECT_DATABASE_URL secret
+        id: secret_check
+        env:
+          NEON_DIRECT_DATABASE_URL: ${{ secrets.NEON_DIRECT_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DIRECT_DATABASE_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::NEON_DIRECT_DATABASE_URL secret is not set yet. Add it under Settings -> Secrets and variables -> Actions to enable automatic migrations."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js 22
+        if: steps.secret_check.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        if: steps.secret_check.outputs.configured == 'true'
+        run: npm ci
+
+      - name: Apply Prisma migrations to Neon
+        if: steps.secret_check.outputs.configured == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_DATABASE_URL }}
+        run: npx prisma migrate deploy
+
+      - name: Run idempotent seed (manual trigger only)
+        if: steps.secret_check.outputs.configured == 'true' && inputs.run_seed == true
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_DATABASE_URL }}
+        run: npx tsx prisma/seed.ts
